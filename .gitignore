@@ -1,0 +1,21 @@
+node_modules/
+.next/
+.env*
+!.env.example
+*.tsbuildinfo
+
+# Berkas Instruksi dan Agen AI
+AGENTS.md
+CLAUDE.md
+prompts/
+
+# Berkas Lingkungan Privat & Kunci API
+.env
+.env*.local
+!.env.example
+
+# Next.js & Dependencies
+node_modules/
+.next/
+out/
+build/

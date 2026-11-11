@@ -1,0 +1,60 @@
+/* Room navigation. Lesson and form base styles are in workspace.css. */
+.room-tabs {
+  display: flex;
+  gap: 26px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 25px;
+}
+.room-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 0;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.room-tabs button:hover {
+  color: var(--accent);
+}
+.room-tabs button[aria-selected='true'] {
+  color: var(--cyan);
+  border-bottom-color: var(--cyan);
+}
+.room-tabs button > span {
+  font: 10px monospace;
+  opacity: 0.7;
+}
+.room-page [role='tabpanel']:focus-visible {
+  outline: 1px solid var(--cyan);
+  outline-offset: 5px;
+}
+.locked-panel {
+  padding: 40px 28px;
+}
+.locked-panel > svg {
+  color: var(--accent);
+  margin-bottom: 20px;
+}
+@media (max-width: 900px) {
+  .room-page .submission-panel {
+    grid-row: auto;
+    margin-top: 22px;
+  }
+}
+@media (max-width: 550px) {
+  .room-tabs {
+    gap: 18px;
+  }
+  .room-tabs button {
+    font-size: 11px;
+    gap: 6px;
+  }
+  .room-tabs button > span {
+    display: none;
+  }
+}
