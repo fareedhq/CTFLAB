@@ -1,0 +1,17 @@
+$ pwd
+/home/student
+$ ls -la
+total 24
+drwxr-xr-x 3 student student 4096 Dec 03 09:00 .
+drwxr-xr-x 3 root    root    4096 Dec 01 10:00 ..
+-rw-r--r-- 1 student student  220 Dec 01 10:00 .bash_logout
+-rw-r--r-- 1 student student 3771 Dec 01 10:00 .bashrc
+-rw------- 1 student student   42 Dec 03 08:45 .secret_flag
+-rw-r--r-- 1 student student  118 Dec 02 14:20 readme.txt
+
+$ cat readme.txt
+File penting disembunyikan menggunakan awalan titik (dotfile).
+Coba periksa isi file tersembunyi di bawah ini (dibalik / reversed):
+
+$ cat .secret_flag
+}n3dd1h_3l1ft0d_xun1l{BALREBYC

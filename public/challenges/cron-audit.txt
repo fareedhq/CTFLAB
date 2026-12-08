@@ -1,0 +1,14 @@
+# Hasil audit cron & file permission di server lab-linux-01
+$ cat /etc/crontab
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+*/5 * * * * root /opt/scripts/cleanup.sh
+
+$ ls -la /opt/scripts/cleanup.sh
+-rwxrwxrwx 1 root root 198 Dec 03 07:30 /opt/scripts/cleanup.sh
+
+$ cat /opt/scripts/cleanup.sh
+#!/bin/sh
+# Script backup rutin - PERINGATAN: permission 777 berbahaya (world-writable)!
+# Audit Token: CYBERLAB{pr1v3sc_cr0n_p3rm1ss10n}
+rm -rf /tmp/cache/*

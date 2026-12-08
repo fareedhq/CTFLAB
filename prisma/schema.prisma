@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Catatan: Untuk berpindah ke PostgreSQL, cukup ubah provider menjadi "postgresql"
+// dan sesuaikan DATABASE_URL di file .env
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String            @id @default(cuid())
+  name         String
+  email        String            @unique
+  passwordHash String
+  role         String            @default("USER") // "USER" | "ADMIN"
+  createdAt    DateTime          @default(now())
+
+  submissions  Submission[]
+  solves       SolvedChallenge[]
+  achievements UserAchievement[]
+}
+
+model Category {
+  id          String           @id @default(cuid())
+  name        String
+  slug        String           @unique
+  description String
+  icon        String           @default("shield")
+  order       Int              @default(0)
+
+  challenges  Challenge[]
+  modules     LearningModule[]
+}
+
+model Challenge {
+  id            String            @id @default(cuid())
+  categoryId    String
+  title         String
+  slug          String            @unique
+  description   String
+  difficulty    String            @default("EASY") // "EASY" | "MEDIUM" | "HARD"
+  points        Int               @default(100)
+  flagHash      String
+  isActive      Boolean           @default(true)
+  hints         String            @default("[]") // JSON array of strings
+  attachmentUrl String?
+  labUrl        String?
+  writeup       String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  category      Category          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  submissions   Submission[]
+  solves        SolvedChallenge[]
+}
+
+model Submission {
+  id          String    @id @default(cuid())
+  userId      String
+  challengeId String
+  status      String    // "CORRECT" | "INCORRECT"
+  submittedAt DateTime  @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@index([userId, challengeId])
+}
+
+model SolvedChallenge {
+  id           String    @id @default(cuid())
+  userId       String
+  challengeId  String
+  earnedPoints Int
+  solvedAt     DateTime  @default(now())
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge    Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, challengeId])
+}
+
+model LearningModule {
+  id          String   @id @default(cuid())
+  categoryId  String
+  title       String
+  slug        String   @unique
+  summary     String
+  content     String
+  order       Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+}
+
+model Achievement {
+  id          String            @id @default(cuid())
+  code        String            @unique
+  name        String
+  description String
+  requirement String
+  icon        String            @default("trophy")
+
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime    @default(now())
+
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+}

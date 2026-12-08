@@ -1,0 +1,32 @@
+services:
+  # Opsional: jalankan PostgreSQL jika ingin memakai PostgreSQL lokal
+  postgres:
+    image: postgres:16-alpine
+    container_name: cyberlab-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: cyberlab_password
+      POSTGRES_DB: cyberlab
+    ports:
+      - "5432:5432"
+    volumes:
+      - cyberlab_pgdata:/var/lib/postgresql/data
+
+  # Container terisolasi untuk challenge Web Security (tanpa akses ke database utama)
+  lab-web:
+    build: ./lab
+    container_name: cyberlab-web-lab
+    ports:
+      - "127.0.0.1:3001:3001"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - lab_isolated_net
+
+networks:
+  lab_isolated_net:
+    driver: bridge
+
+volumes:
+  cyberlab_pgdata:

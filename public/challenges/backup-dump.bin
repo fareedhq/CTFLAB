@@ -1,0 +1,11 @@
+CYBERLAB_MEMDUMP_V1
+00000000: 7f45 4c46 0201 0100 0000 0000 0000 0000  .ELF............
+00000010: 0300 3e00 0100 0000 8010 0000 0000 0000  ..>.............
+---[STREAM_BEGIN]---
+init_module: ok
+alloc_buffer: 0x0040f2a0
+noise: x9kL#2pQ!vR8mT1zW4bN7cV0
+note_debug: CYBERLAB{str1ngs_r3v34l_s3cr3ts}
+noise: aB3dE5gH7jK9mN1pQ3rS5tU7
+shutdown_module: ok
+---[STREAM_END]---

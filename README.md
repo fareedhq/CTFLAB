@@ -1,47 +1,48 @@
-# CyberLab
+# CyberLab — Platform Pembelajaran Keamanan Siber & Capture The Flag
 
-Prototype pembelajaran keamanan web berbahasa Indonesia. Satu room aktif dengan lab browser terpisah; dua room lain masih ditandai segera hadir.
+Prototype platform pembelajaran keamanan siber berbasis materi dan **Capture The Flag (CTF)** Jeopardy-style untuk mata kuliah *Workshop Pengembangan Perangkat Lunak* (Kelompok 10 — Dark Army, Politeknik Negeri Lhokseumawe).
 
-## Jalankan lokal
+## Fitur Utama
 
-Butuh Node.js 20.9+ dan pnpm. Dari folder proyek:
+- **Autentikasi & Otorisasi (RBAC):** Register, login, logout, password ter-hash (`bcryptjs`), session cookie `HttpOnly` bertanda tangan HMAC-SHA256, serta pemisahan peran `USER` dan `ADMIN`.
+- **5 Kategori CTF Standar:** Web Security, Cryptography, Forensics, Linux, dan General Skills (12 challenge siap dikerjakan lengkap dengan hint, file lampiran/target lab, dan pembahasan write-up setelah solve).
+- **CTF Engine Server-Side:** Flag disimpan sebagai hash SHA-256 (`flagHash`), divalidasi di sisi server, mencegah skor ganda per challenge, mencatat seluruh riwayat submission, dan dilengkapi rate limiting.
+- **Gamifikasi:** Total XP, Level, progress per kategori, 7 Achievement otomatis, profil peserta, serta Leaderboard live.
+- **Dashboard Administrator:** `/admin`, `/admin/challenges`, dan `/admin/content` untuk CRUD kategori, challenge, materi pembelajaran, serta monitoring pengguna dan submission.
+- **Container Lab Opsional:** `docker-compose.yml` dan `lab/Dockerfile` untuk menjalankan layanan challenge terisolasi tanpa akses ke database utama.
 
-```sh
-pnpm install
-pnpm dev
+## Cara Menjalankan Lokal
+
+1. **Install dependency:**
+   ```bash
+   npm install
+   ```
+2. **Siapkan database & data awal (SQLite lokal via Prisma):**
+   ```bash
+   npm run db:push
+   npm run db:seed
+   ```
+3. **Jalankan server pengembangan:**
+   ```bash
+   npm run dev
+   ```
+4. Buka `http://127.0.0.1:3000` di browser.
+
+### Akun Demo Bawaan
+- **Admin:** `admin@cyberlab.local` / `admin123`
+- **Peserta:** `mahasiswa@cyberlab.local` / `user123`
+
+## Berpindah ke PostgreSQL
+
+Untuk menggunakan PostgreSQL (lokal, Docker, Neon, atau Supabase):
+1. Ubah `provider = "sqlite"` menjadi `provider = "postgresql"` di `prisma/schema.prisma`.
+2. Sesuaikan `DATABASE_URL` di file `.env`.
+3. Jalankan `npm run db:push` dan `npm run db:seed`.
+
+## Pengujian & Verifikasi
+
+```bash
+npm run typecheck
+npm run test
+npm run build
 ```
-
-Di terminal kedua:
-
-```sh
-pnpm lab
-```
-
-Buka http://127.0.0.1:3000. Klik **Masuk ruang latihan**, lalu masuk room **Catatan yang Bocor**, klik **Siapkan lab**, lalu **Buka lab**. Lab di port 3001, tanpa SSH atau VPN.
-
-Untuk demo lokal, kedua proses memakai shared secret khusus development. Session secret dibuat acak saat proses platform mulai: restart dapat mengakhiri sesi lama. Jika memakai secret sendiri, ekspor `SESSION_SECRET` dan `LAB_SHARED_SECRET` (minimal 32 karakter); kedua proses harus mendapat nilai `LAB_SHARED_SECRET` yang sama. Next membaca `.env.local`; proses lab membaca environment shell, bukan file tersebut otomatis.
-
-## Verifikasi
-
-```sh
-pnpm test
-pnpm build
-# Dengan kedua server aktif:
-TEST_BASE_URL=http://127.0.0.1:3000 pnpm test
-```
-
-## Batas prototype
-
-- Sesi demo bertanda tangan di cookie HttpOnly, berlaku 7 hari. Bukan akun login; progress dapat hilang jika cookie dihapus dan belum ada database/riwayat submission permanen.
-- Validasi flag di server, flag berbeda per sesi, skor dihitung dari room unik. Rate limit masih memori satu proses, belum sesuai multi-instance.
-- Papertrail adalah lab IDOR sengaja rentan, hanya data fiktif read-only dan tanpa akses database platform. Bind default localhost. Belum ada container/VM per pengguna, quota, orkestrasi, atau isolasi jaringan produksi.
-- Supabase Auth, Prisma/PostgreSQL, admin dan leaderboard belum diimplementasikan; tahap berikutnya setelah alur demo disetujui.
-
-## Deployment
-
-Platform dapat dibuild sebagai Next.js. Jangan membuka server lab demo langsung ke internet. Di production, API peluncuran lab nonaktif secara default. Integrasi berikutnya membutuhkan host lab terisolasi, domain lab terpisah, secrets production, kontrol akses, pembatasan jaringan/resource, dan penyimpanan progress server-side. `ENABLE_DEMO_LAB=true` hanya mengaktifkan API; bukan bukti lab sudah aman untuk publik.
-
-## Panduan mengedit
-
-Lihat [Panduan kode](docs/PANDUAN-KODE.md) untuk pemetaan file, komponen, CSS, dan format otomatis. Beranda publik ada di `/`, dashboard di `/dashboard`.
-# CTFLAB
