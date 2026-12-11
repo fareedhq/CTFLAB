@@ -3,6 +3,14 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import {
+  AlertCircle,
+  ArrowRight,
+  KeyRound,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
+import { Logo } from '@/components/Logo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -39,96 +47,128 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="w-full bg-[#161616] text-[#f2f1eb]">
-      <div className="mx-auto max-w-[1280px] px-6 py-16 sm:px-10 sm:py-20">
-      <div className="flex items-start justify-between gap-6">
-        <h1 className="text-4xl font-normal uppercase leading-[0.98] tracking-[-0.03em] sm:text-5xl">
-          SIGN IN
-          <br />
-          ACCOUNT
-        </h1>
-        <Link
-          href="/register"
-          className="avande-chamfer hidden h-28 w-28 shrink-0 flex-col justify-between bg-[#d4ff2b] p-3.5 text-[#141414] transition hover:bg-[#e1ff66] sm:flex"
-        >
-          <div className="flex items-start justify-between">
-            <span className="h-1.5 w-1.5 bg-[#141414]" />
-            <span className="text-right font-mono text-[10px] font-bold uppercase leading-tight">
-              NEW
-              <br />
-              USER
-            </span>
-          </div>
-          <span className="text-right font-mono text-xs font-bold">
-            &gt;&gt;&gt;
-          </span>
-        </Link>
-      </div>
-
-      <div className="mt-14 grid grid-cols-1 gap-12 lg:grid-cols-12">
-        <div className="space-y-8 text-xs text-[#888880] lg:col-span-4">
-          <p className="max-w-xs leading-relaxed">
-            Masuk untuk melanjutkan progress room CTF, mengumpulkan poin XP,
-            dan membuka pembahasan write-up.
+    <div className="flex min-h-[calc(100vh-60px)] w-full items-center justify-center bg-canvas px-4 py-12 sm:px-6">
+      <div className="w-full max-w-[420px] space-y-5">
+        <div className="flex flex-col items-center text-center">
+          <Link href="/" className="mb-4 inline-flex">
+            <Logo inverted={false} />
+          </Link>
+          <h1 className="text-2xl font-bold tracking-tight text-navy">
+            Masuk ke CyberLab
+          </h1>
+          <p className="mt-1.5 text-sm text-muted">
+            Lanjutkan progress room CTF, kumpulkan XP, dan buka write-up.
           </p>
-          <div className="space-y-1.5 font-mono text-[11px] text-[#a8a8a0]">
-            <p className="uppercase text-[#686860]">[DEMO ACCOUNTS]</p>
-            <p>· mahasiswa@cyberlab.local / user123</p>
-            <p>· admin@cyberlab.local / admin123</p>
-          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-8 lg:col-span-8">
-          {error && (
-            <div className="border-l-2 border-rose-500 bg-[#261518] px-4 py-3 text-xs text-rose-200">
-              {error}
+        <div className="thm-card p-6 sm:p-7">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <div className="flex items-start gap-2.5 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-thm-red" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="login-email" className="label">
+                Email
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@cyberlab.local"
+                className="input"
+              />
             </div>
-          )}
 
-          <div>
-            <label className="block font-mono text-[10px] uppercase tracking-widest text-[#888880]">
-              Email
-            </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="[Enter your email]"
-              className="mt-2 w-full border-b border-[#3a3a36] bg-transparent pb-3 text-lg text-[#f2f1eb] placeholder-[#5e5e58] outline-none focus:border-[#d4ff2b]"
-            />
-          </div>
+            <div>
+              <label htmlFor="login-password" className="label">
+                Password
+              </label>
+              <input
+                id="login-password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Masukkan password kamu"
+                className="input"
+              />
+            </div>
 
-          <div>
-            <label className="block font-mono text-[10px] uppercase tracking-widest text-[#888880]">
-              Password
-            </label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="[Enter your password]"
-              className="mt-2 w-full border-b border-[#3a3a36] bg-transparent pb-3 text-lg text-[#f2f1eb] placeholder-[#5e5e58] outline-none focus:border-[#d4ff2b]"
-            />
-          </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-primary mt-1 w-full py-2.5"
+            >
+              {loading ? 'Sedang masuk...' : 'Masuk'}
+              {!loading && <ArrowRight className="h-4 w-4" />}
+            </button>
+          </form>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-[#f2f1eb] py-3.5 font-mono text-xs font-bold uppercase tracking-[0.2em] text-[#141414] transition hover:bg-[#d4ff2b] disabled:opacity-40"
-          >
-            {loading ? 'Signing in...' : 'Submit'}
-          </button>
-
-          <p className="text-xs text-[#888880]">
+          <p className="mt-5 border-t border-border pt-5 text-center text-sm text-muted">
             Belum punya akun?{' '}
-            <Link href="/register" className="text-[#d4ff2b] hover:underline">
-              Buat akun baru
+            <Link
+              href="/register"
+              className="font-semibold text-thm-green-dark hover:underline"
+            >
+              Buat akun gratis
             </Link>
           </p>
-        </form>
-      </div>
+        </div>
+
+        {/* Demo Accounts Info Panel */}
+        <div className="thm-card p-4">
+          <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+            <KeyRound className="h-3.5 w-3.5 text-navy" />
+            Akun Demo (klik untuk isi cepat)
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEmail('mahasiswa@cyberlab.local');
+                setPassword('user123');
+              }}
+              className="flex flex-col items-start rounded-md border border-border bg-subtle px-3 py-2 text-left transition hover:border-border-strong hover:bg-slate-100"
+            >
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <User className="h-3.5 w-3.5 text-thm-green-dark" />
+                Mahasiswa
+              </span>
+              <span className="mt-1 font-mono text-[11px] text-body">
+                mahasiswa@cyberlab.local
+              </span>
+              <span className="font-mono text-[11px] text-muted">
+                pass: user123
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEmail('admin@cyberlab.local');
+                setPassword('admin123');
+              }}
+              className="flex flex-col items-start rounded-md border border-border bg-subtle px-3 py-2 text-left transition hover:border-border-strong hover:bg-slate-100"
+            >
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <ShieldCheck className="h-3.5 w-3.5 text-navy" />
+                Admin
+              </span>
+              <span className="mt-1 font-mono text-[11px] text-body">
+                admin@cyberlab.local
+              </span>
+              <span className="font-mono text-[11px] text-muted">
+                pass: admin123
+              </span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

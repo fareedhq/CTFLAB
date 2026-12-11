@@ -1,7 +1,16 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import {
+  Activity,
+  BookOpen,
+  Flag,
+  LayoutDashboard,
+  Shield,
+  Users,
+} from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { Avatar } from '@/components/Avatar';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,117 +54,204 @@ export default async function AdminDashboardPage() {
     }),
   ]);
 
+  const stats = [
+    { label: 'Total Pengguna', value: userCount, icon: Users },
+    {
+      label: 'Room Aktif',
+      value: `${activeChallengeCount}/${challengeCount}`,
+      icon: Flag,
+    },
+    { label: 'Modul Materi', value: moduleCount, icon: BookOpen },
+    { label: 'Total Submisi', value: submissionCount, icon: Activity },
+  ];
+
   return (
-    <div>
-      <div className="w-full bg-[#161616] text-[#f2f1eb]">
-        <div className="mx-auto flex max-w-[1280px] flex-col justify-between gap-4 px-6 py-12 sm:flex-row sm:items-end sm:px-10">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#888880]">
-              [ADMINISTRATOR]
+    <div className="min-h-[calc(100vh-60px)] bg-canvas pb-12">
+      {/* Admin Navy Header Bar */}
+      <div className="border-b border-navy-light bg-navy text-white">
+        <div className="thm-container pt-6">
+          <div className="pb-5">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#88cc14]">
+              <Shield className="h-3.5 w-3.5" />
+              Administrator
             </p>
-            <h1 className="mt-3 text-3xl font-normal uppercase tracking-[-0.02em]">
-              ADMIN PANEL
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
+              Admin Panel
             </h1>
+            <p className="mt-1 text-sm text-slate-300">
+              Ringkasan aktivitas platform, pengguna terdaftar, dan submisi flag
+              terbaru.
+            </p>
           </div>
-          <div className="flex gap-3">
+
+          <nav className="flex gap-1 overflow-x-auto border-t border-white/10">
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-2 whitespace-nowrap border-b-[3px] border-[#88cc14] px-3.5 py-3 text-sm font-semibold text-white"
+            >
+              <LayoutDashboard className="h-4 w-4 text-[#88cc14]" />
+              Ringkasan
+            </Link>
             <Link
               href="/admin/challenges"
-              className="bg-[#d4ff2b] px-4 py-2 font-mono text-xs font-bold uppercase text-[#141414]"
+              className="inline-flex items-center gap-2 whitespace-nowrap border-b-[3px] border-transparent px-3.5 py-3 text-sm font-medium text-slate-300 transition hover:text-white"
             >
-              Kelola Challenge
+              <Flag className="h-4 w-4" />
+              Kategori &amp; Room
             </Link>
             <Link
               href="/admin/content"
-              className="border border-[#454540] px-4 py-2 font-mono text-xs uppercase text-[#f2f1eb] hover:border-[#f2f1eb]"
+              className="inline-flex items-center gap-2 whitespace-nowrap border-b-[3px] border-transparent px-3.5 py-3 text-sm font-medium text-slate-300 transition hover:text-white"
             >
-              Kelola Materi
+              <BookOpen className="h-4 w-4" />
+              Materi
             </Link>
-          </div>
+          </nav>
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1280px] space-y-10 px-6 py-12 sm:px-10">
-
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {[
-          { label: 'Users', value: userCount },
-          { label: 'Active Rooms', value: `${activeChallengeCount}/${challengeCount}` },
-          { label: 'Modules', value: moduleCount },
-          { label: 'Submissions', value: submissionCount },
-        ].map((item) => (
-          <div
-            key={item.label}
-            className="border-t border-[#141414] bg-[#faf9f5] p-5"
-          >
-            <p className="font-mono text-[10px] uppercase tracking-wider text-[#76766e]">
-              {item.label}
-            </p>
-            <p className="mt-2 font-mono text-2xl font-bold text-[#141414]">
-              {item.value}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid gap-10 lg:grid-cols-2">
-        <section>
-          <p className="mb-4 font-mono text-[10px] uppercase tracking-widest text-[#76766e]">
-            [REGISTERED USERS]
-          </p>
-          <div className="divide-y divide-[#d8d7ce] border-y border-[#d8d7ce]">
-            {users.map((u) => {
-              const xp = u.solves.reduce((s, i) => s + i.earnedPoints, 0);
-              return (
-                <div
-                  key={u.id}
-                  className="flex items-center justify-between py-3 text-xs"
-                >
-                  <div>
-                    <p className="font-semibold text-[#141414]">{u.name}</p>
-                    <p className="text-[#76766e]">{u.email}</p>
-                  </div>
-                  <div className="text-right font-mono">
-                    <p className="font-bold text-[#141414]">{xp} XP</p>
-                    <p className="text-[10px] text-[#76766e]">{u.role}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        <section>
-          <p className="mb-4 font-mono text-[10px] uppercase tracking-widest text-[#76766e]">
-            [RECENT SUBMISSIONS]
-          </p>
-          <div className="divide-y divide-[#d8d7ce] border-y border-[#d8d7ce]">
-            {recentSubmissions.map((sub) => (
-              <div
-                key={sub.id}
-                className="flex items-center justify-between py-3 text-xs"
-              >
-                <div>
-                  <p className="font-medium text-[#141414]">
-                    {sub.user.name} — {sub.challenge.title}
+      {/* Main Content */}
+      <div className="thm-container space-y-6 py-7">
+        {/* Stat Cards */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {stats.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.label} className="thm-card p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                    {item.label}
                   </p>
-                  <p className="font-mono text-[10px] text-[#76766e]">
-                    {new Date(sub.submittedAt).toLocaleString('id-ID')}
-                  </p>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-md bg-subtle text-navy">
+                    <Icon className="h-4 w-4" />
+                  </span>
                 </div>
-                <span
-                  className={`font-mono text-[10px] font-bold ${
-                    sub.status === 'CORRECT'
-                      ? 'bg-[#d4ff2b] px-2 py-0.5 text-[#141414]'
-                      : 'text-rose-600'
-                  }`}
-                >
-                  {sub.status}
-                </span>
+                <p className="mt-3 font-mono text-2xl font-bold text-ink sm:text-3xl">
+                  {item.value}
+                </p>
               </div>
-            ))}
-          </div>
-        </section>
-      </div>
+            );
+          })}
+        </div>
+
+        {/* Tables Grid */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Registered Users */}
+          <section className="thm-card overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border bg-subtle px-5 py-3.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink">
+                Pengguna Terdaftar
+              </h2>
+              <span className="rounded border border-border bg-white px-2 py-0.5 text-xs font-medium text-muted">
+                {users.length} terbaru
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-subtle text-xs font-semibold uppercase tracking-wide text-muted">
+                    <th className="px-5 py-2.5">Pengguna</th>
+                    <th className="px-5 py-2.5">Role</th>
+                    <th className="px-5 py-2.5 text-right">XP</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {users.map((u) => {
+                    const xp = u.solves.reduce((s, i) => s + i.earnedPoints, 0);
+                    return (
+                      <tr
+                        key={u.id}
+                        className="transition hover:bg-subtle/70"
+                      >
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3">
+                            <Avatar name={u.name} size={32} />
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold text-ink">
+                                {u.name}
+                              </p>
+                              <p className="truncate text-xs text-muted">
+                                {u.email}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                              u.role === 'ADMIN'
+                                ? 'border border-amber-200 bg-amber-50 text-amber-800'
+                                : 'border border-border bg-subtle text-muted'
+                            }`}
+                          >
+                            {u.role}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3 text-right font-mono font-bold text-thm-green-dark">
+                          {xp} XP
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Recent Submissions */}
+          <section className="thm-card overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border bg-subtle px-5 py-3.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ink">
+                Submisi Terbaru
+              </h2>
+              <span className="rounded border border-border bg-white px-2 py-0.5 text-xs font-medium text-muted">
+                {recentSubmissions.length} terakhir
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-subtle text-xs font-semibold uppercase tracking-wide text-muted">
+                    <th className="px-5 py-2.5">Peserta &amp; Room</th>
+                    <th className="px-5 py-2.5 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {recentSubmissions.map((sub) => (
+                    <tr
+                      key={sub.id}
+                      className="transition hover:bg-subtle/70"
+                    >
+                      <td className="px-5 py-3">
+                        <p className="font-medium text-ink">
+                          {sub.user.name}{' '}
+                          <span className="text-faint">—</span>{' '}
+                          <span className="text-body">
+                            {sub.challenge.title}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 font-mono text-xs text-muted">
+                          {new Date(sub.submittedAt).toLocaleString('id-ID')}
+                        </p>
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                            sub.status === 'CORRECT'
+                              ? 'border border-[#c6e595] bg-[#f4faeb] text-[#3a6b00]'
+                              : 'border border-red-200 bg-red-50 text-red-700'
+                          }`}
+                        >
+                          {sub.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

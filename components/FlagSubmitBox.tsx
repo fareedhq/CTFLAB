@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { CheckCircle2, Flag } from 'lucide-react';
 
 export function FlagSubmitBox({
   slug,
@@ -63,7 +64,7 @@ export function FlagSubmitBox({
         setFlag('');
         setFeedback({
           type: 'success',
-          message: data.message || 'Flag benar.',
+          message: data.message || 'Flag benar!',
           achievements: data.newAchievements,
         });
         router.refresh();
@@ -84,61 +85,55 @@ export function FlagSubmitBox({
   }
 
   return (
-    <div className="space-y-8">
-      <section className="bg-[#161616] p-6 text-[#f2f1eb] sm:p-8">
-        <p className="font-mono text-[10px] uppercase tracking-widest text-[#888880]">
-          [03 / SUBMIT FLAG]
-        </p>
+    <div className="space-y-4">
+      <section className="thm-card p-5">
+        <div className="flex items-center gap-2 text-sm font-bold text-ink">
+          <Flag className="h-4 w-4 text-thm-red" /> Submit Flag
+        </div>
 
         {!isLoggedIn ? (
-          <p className="mt-4 text-xs text-[#a8a8a0]">
+          <p className="mt-3 text-sm text-muted">
             Silakan{' '}
-            <Link href="/login" className="text-[#d4ff2b] underline">
-              Sign in
+            <Link href="/login" className="font-semibold text-navy underline">
+              Log in
             </Link>{' '}
             atau{' '}
-            <Link href="/register" className="text-[#d4ff2b] underline">
-              Create Account
+            <Link href="/register" className="font-semibold text-navy underline">
+              Daftar gratis
             </Link>{' '}
             untuk mengirim flag.
           </p>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-5 space-y-5">
-            <div>
-              <label className="block font-mono text-[10px] uppercase tracking-widest text-[#888880]">
-                Flag Answer
-              </label>
-              <input
-                type="text"
-                value={flag}
-                onChange={(e) => setFlag(e.target.value)}
-                placeholder="[CYBERLAB{...}]"
-                className="mt-2 w-full border-b border-[#3a3a36] bg-transparent pb-2.5 font-mono text-base text-[#f2f1eb] placeholder-[#686860] outline-none focus:border-[#d4ff2b]"
-              />
-            </div>
-
+          <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={flag}
+              onChange={(e) => setFlag(e.target.value)}
+              placeholder="CYBERLAB{...}"
+              className="input flex-1 font-mono"
+            />
             <button
               type="submit"
               disabled={submitting || !flag.trim()}
-              className="w-full bg-[#f2f1eb] py-3 font-mono text-xs font-bold uppercase tracking-[0.18em] text-[#141414] transition hover:bg-[#d4ff2b] disabled:opacity-40"
+              className="btn-primary shrink-0"
             >
-              {submitting ? 'Validating...' : 'Submit Flag'}
+              {submitting ? 'Memeriksa...' : 'Submit Flag'}
             </button>
           </form>
         )}
 
         {feedback && (
           <div
-            className={`mt-5 border-l-2 px-4 py-3 text-xs ${
+            className={`mt-3 rounded-md border px-3.5 py-2.5 text-sm ${
               feedback.type === 'success'
-                ? 'border-[#d4ff2b] bg-[#1f2314] text-[#e8ff8c]'
-                : 'border-rose-500 bg-[#261518] text-rose-200'
+                ? 'border-[#b7df7a] bg-[#f4faeb] text-[#2d5200]'
+                : 'border-red-200 bg-red-50 text-red-800'
             }`}
           >
-            <p>{feedback.message}</p>
+            <p className="font-medium">{feedback.message}</p>
             {feedback.achievements && feedback.achievements.length > 0 && (
-              <p className="mt-1 font-mono text-[11px] font-semibold text-[#d4ff2b]">
-                Achievement unlocked: {feedback.achievements.join(', ')}
+              <p className="mt-1 text-xs">
+                Badge baru terbuka: <strong>{feedback.achievements.join(', ')}</strong>
               </p>
             )}
           </div>
@@ -146,11 +141,11 @@ export function FlagSubmitBox({
       </section>
 
       {solved && writeup && (
-        <section className="border-t-2 border-[#141414] bg-[#faf9f5] p-6">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-[#666660]">
-            [WRITE-UP &amp; MITIGATION]
-          </p>
-          <div className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[#222220]">
+        <section className="thm-card border-l-4 border-l-[#5ca100] p-5">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#3a6b00]">
+            <CheckCircle2 className="h-4 w-4" /> Write-up &amp; Mitigasi
+          </div>
+          <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-body">
             {writeup}
           </div>
         </section>

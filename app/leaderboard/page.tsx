@@ -1,119 +1,190 @@
-import { prisma } from '@/lib/prisma';
+import Link from 'next/link';
+import { Award, Flame, Medal, Trophy } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
+import { getLeaderboard } from '@/lib/stats';
+import { Avatar } from '@/components/Avatar';
 
 export const dynamic = 'force-dynamic';
 
 export default async function LeaderboardPage() {
-  const currentUser = await getCurrentUser();
+  const [currentUser, ranked] = await Promise.all([
+    getCurrentUser(),
+    getLeaderboard(),
+  ]);
 
-  const users = await prisma.user.findMany({
-    where: { role: 'USER' },
-    select: {
-      id: true,
-      name: true,
-      solves: {
-        select: {
-          earnedPoints: true,
-          solvedAt: true,
-        },
-      },
-      _count: {
-        select: { achievements: true },
-      },
-    },
-  });
-
-  const ranked = users
-    .map((u) => {
-      const totalPoints = u.solves.reduce((sum, s) => sum + s.earnedPoints, 0);
-      const lastSolve =
-        u.solves.length > 0
-          ? new Date(
-              Math.max(...u.solves.map((s) => new Date(s.solvedAt).getTime()))
-            )
-          : null;
-      return {
-        id: u.id,
-        name: u.name,
-        totalPoints,
-        level: Math.floor(totalPoints / 250) + 1,
-        solveCount: u.solves.length,
-        achievementCount: u._count.achievements,
-        lastSolve,
-      };
-    })
-    .sort((a, b) => {
-      if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
-      if (b.solveCount !== a.solveCount) return b.solveCount - a.solveCount;
-      if (a.lastSolve && b.lastSolve) {
-        return a.lastSolve.getTime() - b.lastSolve.getTime();
-      }
-      return a.name.localeCompare(b.name);
-    });
+  const topThree = ranked.slice(0, 3);
+  const podiumMeta = [
+    { accent: 'border-t-amber-400', medal: 'text-amber-500', label: '#1' },
+    { accent: 'border-t-slate-400', medal: 'text-slate-500', label: '#2' },
+    { accent: 'border-t-orange-400', medal: 'text-orange-500', label: '#3' },
+  ];
 
   return (
-    <div>
-      <div className="w-full bg-[#161616] text-[#f2f1eb]">
-        <div className="mx-auto max-w-[1280px] px-6 py-12 sm:px-10">
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#888880]">
-            [STANDINGS · LIVE]
-          </p>
-          <h1 className="mt-3 text-3xl font-normal uppercase tracking-[-0.03em] sm:text-5xl">
-            LEADERBOARD
+    <div className="pb-16">
+      <section className="bg-navy text-white">
+        <div className="thm-container py-8">
+          <h1 className="text-2xl font-bold text-white sm:text-3xl">
+            Leaderboard
           </h1>
-          <p className="mt-3 text-xs text-[#a8a8a0]">
-            Peringkat peserta berdasarkan akumulasi poin XP.
+          <p className="mt-1 max-w-2xl text-sm text-slate-300">
+            Peringkat peserta berdasarkan total XP, jumlah room selesai, dan
+            waktu penyelesaian.
           </p>
         </div>
-      </div>
+      </section>
 
-      <div className="mx-auto max-w-[1280px] px-6 py-12 sm:px-10">
-      <div className="overflow-x-auto border-t border-[#141414]">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-[#d8d7ce] font-mono text-[11px] uppercase tracking-wider text-[#76766e]">
-              <th className="py-3.5 pr-4 font-medium">Rank</th>
-              <th className="py-3.5 pr-4 font-medium">Participant</th>
-              <th className="py-3.5 pr-4 font-medium">Level</th>
-              <th className="py-3.5 pr-4 font-medium">Rooms</th>
-              <th className="py-3.5 pr-4 font-medium">Badges</th>
-              <th className="py-3.5 text-right font-medium">Points</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#d8d7ce]">
-            {ranked.map((row, idx) => {
+      <div className="thm-container mt-7 space-y-6">
+        {ranked.length === 0 ? (
+          <div className="thm-card p-10 text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-subtle text-faint">
+              <Trophy className="h-6 w-6" />
+            </span>
+            <h2 className="mt-3 text-base font-bold text-ink">
+              Belum ada skor di leaderboard
+            </h2>
+            <p className="mx-auto mt-1 max-w-md text-xs text-muted">
+              Papan skor akan terisi otomatis setelah peserta menjawab
+              pertanyaan dan mengumpulkan XP dari room.
+            </p>
+            <Link
+              href="/challenges/tutorial"
+              className="btn-primary mt-4 text-xs"
+            >
+              Mulai dari Room Tutorial
+            </Link>
+          </div>
+        ) : (
+          <>
+        {topThree.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-3">
+            {topThree.map((row, idx) => {
+              const meta = podiumMeta[idx];
               const isMe = currentUser?.id === row.id;
               return (
-                <tr key={row.id} className={isMe ? 'bg-[#faf9f5]' : ''}>
-                  <td className="py-4 pr-4 font-mono text-xs text-[#76766e]">
-                    {String(idx + 1).padStart(2, '0')}
-                  </td>
-                  <td className="py-4 pr-4 font-medium text-[#141414]">
-                    {row.name}
+                <div
+                  key={row.id}
+                  className={`thm-card border-t-4 p-5 ${meta.accent}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`inline-flex items-center gap-1 font-mono text-sm font-bold ${meta.medal}`}
+                    >
+                      <Medal className="h-4 w-4" /> Peringkat {meta.label}
+                    </span>
                     {isMe && (
-                      <span className="ml-2 bg-[#d4ff2b] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#141414]">
-                        YOU
+                      <span className="rounded bg-[#f4faeb] px-2 py-0.5 text-[11px] font-bold text-[#3a6b00]">
+                        KAMU
                       </span>
                     )}
-                  </td>
-                  <td className="py-4 pr-4 font-mono text-xs text-[#76766e]">
-                    Lv.{row.level}
-                  </td>
-                  <td className="py-4 pr-4 font-mono text-xs text-[#141414]">
-                    {row.solveCount}
-                  </td>
-                  <td className="py-4 pr-4 font-mono text-xs text-[#76766e]">
-                    {row.achievementCount}
-                  </td>
-                  <td className="py-4 text-right font-mono font-semibold text-[#141414]">
-                    {row.totalPoints} XP
-                  </td>
-                </tr>
+                  </div>
+
+                  <div className="mt-4 flex items-center gap-3">
+                    <Avatar name={row.name} size={46} />
+                    <div className="min-w-0">
+                      <h2 className="truncate text-base font-bold text-ink">
+                        {row.name}
+                      </h2>
+                      <p className="font-mono text-xs text-muted">
+                        [0x{row.rank.level.toString(16).toUpperCase()}]{' '}
+                        {row.rank.name}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs">
+                    <span className="font-mono text-base font-bold text-[#4f8a00]">
+                      {row.xp} XP
+                    </span>
+                    <div className="flex items-center gap-3 text-muted">
+                      <span>{row.rooms} room</span>
+                      <span className="inline-flex items-center gap-1 text-amber-600">
+                        <Flame className="h-3.5 w-3.5" /> {row.streak}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Award className="h-3.5 w-3.5 text-[#5ca100]" />{' '}
+                        {row.badges}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               );
             })}
-          </tbody>
-        </table>
-      </div>
+          </div>
+        )}
+
+        <div className="thm-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-border bg-subtle text-xs font-semibold uppercase tracking-wider text-muted">
+                  <th className="px-5 py-3">Rank</th>
+                  <th className="px-5 py-3">Peserta</th>
+                  <th className="px-5 py-3">Title</th>
+                  <th className="px-5 py-3">Streak</th>
+                  <th className="px-5 py-3">Rooms</th>
+                  <th className="px-5 py-3">Badges</th>
+                  <th className="px-5 py-3 text-right">Total XP</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {ranked.map((row, idx) => {
+                  const isMe = currentUser?.id === row.id;
+                  return (
+                    <tr
+                      key={row.id}
+                      className={`transition hover:bg-subtle ${
+                        isMe ? 'bg-[#f4faeb]/70' : ''
+                      }`}
+                    >
+                      <td className="px-5 py-3.5 font-mono text-sm font-bold text-muted">
+                        #{idx + 1}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={row.name} size={30} />
+                          <span className="font-semibold text-ink">
+                            {row.name}
+                          </span>
+                          {isMe && (
+                            <span className="rounded bg-[#5ca100] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              KAMU
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-body">
+                        <span className="font-bold text-[#4f8a00]">
+                          [0x{row.rank.level.toString(16).toUpperCase()}]
+                        </span>{' '}
+                        {row.rank.name}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1 font-mono text-xs font-semibold ${
+                            row.streak > 0 ? 'text-amber-600' : 'text-faint'
+                          }`}
+                        >
+                          <Flame className="h-3.5 w-3.5" /> {row.streak}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-ink">
+                        {row.rooms}
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-muted">
+                        {row.badges}
+                      </td>
+                      <td className="px-5 py-3.5 text-right font-mono font-bold text-[#4f8a00]">
+                        {row.xp} XP
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+          </>
+        )}
       </div>
     </div>
   );

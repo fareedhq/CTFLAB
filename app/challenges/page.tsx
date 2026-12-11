@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
+import { getRoomProgress } from '@/lib/stats';
 import { ChallengeFilterList } from '@/components/ChallengeFilterList';
 
 export const dynamic = 'force-dynamic';
@@ -9,75 +10,59 @@ export default async function ChallengesPage({
 }: {
   searchParams: Promise<{ category?: string }>;
 }) {
-  const params = await searchParams;
-  const user = await getCurrentUser();
-
-  const [categories, rawChallenges, userSolves] = await Promise.all([
+  const [{ category }, user, categories, challenges] = await Promise.all([
+    searchParams,
+    getCurrentUser(),
     prisma.category.findMany({
       orderBy: { order: 'asc' },
-      select: { id: true, name: true, slug: true, icon: true },
+      select: { slug: true, name: true },
     }),
     prisma.challenge.findMany({
       where: { isActive: true },
-      orderBy: [{ category: { order: 'asc' } }, { points: 'asc' }],
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        description: true,
-        difficulty: true,
-        points: true,
-        category: { select: { id: true, name: true, slug: true, icon: true } },
+      orderBy: [{ difficulty: 'asc' }, { createdAt: 'asc' }],
+      include: {
+        category: true,
         _count: { select: { solves: true } },
       },
     }),
-    user
-      ? prisma.solvedChallenge.findMany({
-          where: { userId: user.id },
-          select: { challengeId: true },
-        })
-      : Promise.resolve([]),
   ]);
 
-  const solvedSet = new Set(userSolves.map((s) => s.challengeId));
+  const progressMap = user ? await getRoomProgress(user.id) : {};
 
-  const challenges = rawChallenges.map((c) => ({
-    id: c.id,
-    slug: c.slug,
-    title: c.title,
-    description: c.description,
-    difficulty: c.difficulty,
-    points: c.points,
-    solved: solvedSet.has(c.id),
-    solveCount: c._count.solves,
-    category: c.category,
+  const rooms = challenges.map((ch) => ({
+    slug: ch.slug,
+    title: ch.title,
+    summary: ch.summary || ch.description,
+    difficulty: ch.difficulty,
+    minutes: ch.minutes,
+    category: {
+      name: ch.category.name,
+      slug: ch.category.slug,
+      icon: ch.category.icon,
+    },
+    solveCount: ch._count.solves,
+    progress: user ? (progressMap[ch.id] ?? null) : null,
   }));
 
   return (
-    <div>
-      <div className="w-full bg-[#161616] text-[#f2f1eb]">
-        <div className="mx-auto max-w-[1280px] px-6 py-12 sm:px-10">
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#888880]">
-            [PRACTICE · {challenges.length} ACTIVE ROOMS]
-          </p>
-          <h1 className="mt-3 text-3xl font-normal uppercase tracking-[-0.03em] sm:text-5xl">
-            CTF ROOMS
+    <div className="pb-16">
+      <section className="bg-navy text-white">
+        <div className="thm-container py-8">
+          <h1 className="text-2xl font-bold text-white sm:text-3xl">
+            Practice Rooms
           </h1>
-          <p className="mt-3 max-w-xl text-xs text-[#a8a8a0]">
-            Pilih tantangan dari 5 bidang dasar keamanan siber dan kirim flag
-            berformat{' '}
-            <code className="bg-[#242422] px-1.5 py-0.5 text-[#d4ff2b]">
-              CYBERLAB&#123;...&#125;
-            </code>
+          <p className="mt-1 max-w-2xl text-sm text-slate-300">
+            Pilih room latihan sesuai topik. Setiap room dilengkapi panduan
+            singkat, pertanyaan, dan petunjuk.
           </p>
         </div>
-      </div>
+      </section>
 
-      <div className="mx-auto max-w-[1280px] px-6 py-12 sm:px-10">
+      <div className="thm-container mt-6">
         <ChallengeFilterList
-          challenges={challenges}
+          rooms={rooms}
           categories={categories}
-          initialCategory={params.category || 'all'}
+          initialCategory={category || 'all'}
         />
       </div>
     </div>

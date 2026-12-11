@@ -39,6 +39,17 @@ export async function POST(
       );
     }
 
+    // Room bergaya TryHackMe (punya task) dijawab per pertanyaan, bukan flag tunggal
+    const taskCount = await prisma.roomTask.count({
+      where: { challengeId: challenge.id },
+    });
+    if (taskCount > 0) {
+      return NextResponse.json(
+        { error: 'Room ini dijawab per pertanyaan pada setiap task.' },
+        { status: 400 }
+      );
+    }
+
     const rate = checkSubmissionRateLimit(`${user.id}:${challenge.id}`);
     if (!rate.allowed) {
       return NextResponse.json(

@@ -1,237 +1,298 @@
 import Link from 'next/link';
+import { ArrowRight, CheckCircle2, Play, Trophy } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { RoomShowcase } from '@/components/RoomShowcase';
+import { getLeaderboard, getRoomProgress } from '@/lib/stats';
+import { RoomCard } from '@/components/RoomCard';
+import { CategoryIcon } from '@/components/CategoryIcon';
+import { Avatar } from '@/components/Avatar';
+import { DifficultyBadge } from '@/components/DifficultyBadge';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const [user, categories, topUsers, totalChallenges, totalModules, totalUsers] =
+  const [user, paths, featuredRooms, leaderboard, totalRooms, totalUsers] =
     await Promise.all([
       getCurrentUser(),
-      prisma.category.findMany({
+      prisma.learningPath.findMany({
         orderBy: { order: 'asc' },
         include: {
-          challenges: {
-            where: { isActive: true },
-            orderBy: { points: 'asc' },
-            select: {
-              id: true,
-              slug: true,
-              title: true,
-              difficulty: true,
-              points: true,
-              _count: { select: { solves: true } },
-            },
-          },
+          _count: { select: { rooms: true } },
         },
       }),
-      prisma.user.findMany({
-        where: { role: 'USER' },
-        select: {
-          id: true,
-          name: true,
-          solves: { select: { earnedPoints: true } },
+      prisma.challenge.findMany({
+        where: { isActive: true },
+        orderBy: [{ difficulty: 'asc' }, { createdAt: 'asc' }],
+        take: 6,
+        include: {
+          category: true,
+          _count: { select: { solves: true } },
         },
       }),
+      getLeaderboard(),
       prisma.challenge.count({ where: { isActive: true } }),
-      prisma.learningModule.count({ where: { isPublished: true } }),
       prisma.user.count(),
     ]);
 
-  const showcaseCategories = categories.map((cat) => ({
-    id: cat.id,
-    name: cat.name,
-    slug: cat.slug,
-    description: cat.description,
-    order: cat.order,
-    challenges: cat.challenges.map((ch) => ({
-      id: ch.id,
-      slug: ch.slug,
-      title: ch.title,
-      difficulty: ch.difficulty,
-      points: ch.points,
-      solveCount: ch._count.solves,
-    })),
-  }));
-
-  const leaderboardPreview = topUsers
-    .map((u) => ({
-      id: u.id,
-      name: u.name,
-      xp: u.solves.reduce((sum, s) => sum + s.earnedPoints, 0),
-      solved: u.solves.length,
-    }))
-    .sort((a, b) => b.xp - a.xp || b.solved - a.solved)
-    .slice(0, 3);
+  const progressMap = user ? await getRoomProgress(user.id) : {};
+  const topFive = leaderboard.slice(0, 5);
 
   return (
     <div>
-      {/* 1. Full-Bleed Edge-to-Edge Dark Charcoal Hero */}
-      <section className="w-full bg-[#161616] text-[#f2f1eb]">
-        <div className="mx-auto max-w-[1280px] px-6 py-16 sm:px-10 sm:py-24">
-          <div className="flex flex-col justify-between gap-10 lg:flex-row lg:items-start">
-            <div className="max-w-3xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#9a9a90]">
-                [PLATFORM PEMBELAJARAN KEAMANAN SIBER &amp; CTF]
-              </p>
-              <h1 className="mt-5 text-4xl font-medium leading-[1.04] tracking-[-0.035em] text-[#f2f1eb] sm:text-6xl lg:text-[64px]">
-                Belajar keamanan siber lewat tantangan Capture The Flag.
-              </h1>
-              <p className="mt-6 max-w-xl text-sm leading-relaxed text-[#b2b2a8] sm:text-base">
-                Pahami dasar Web Security, Cryptography, Forensics, Linux, dan
-                General Skills secara terarah. Baca materi singkatnya,
-                selesaikan challenge, kirim flag, dan pantau perkembanganmu di
-                papan peringkat.
-              </p>
+      {/* Hero Navy Solid khas TryHackMe (tanpa neon blur / grid palsu) */}
+      <section className="bg-navy text-white">
+        <div className="thm-container grid items-center gap-10 py-14 lg:grid-cols-12 lg:py-20">
+          <div className="lg:col-span-7">
+            <h1 className="text-3xl font-bold leading-tight tracking-tight text-white sm:text-5xl">
+              Belajar Cyber Security dengan praktik langsung.
+            </h1>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300">
+              Latihan keamanan siber berbasis room dan learning path yang mudah
+              diikuti pemula. Kerjakan task langkah demi langkah, gunakan
+              terminal Linux di browser, dan kumpulkan XP.
+            </p>
 
-              <div className="mt-9 flex flex-wrap items-center gap-3">
-                <Link
-                  href={user ? '/dashboard' : '/register'}
-                  className="bg-[#d4ff2b] px-7 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-[#141414] transition hover:bg-[#e1ff66]"
-                >
-                  {user ? 'Buka Dashboard' : 'Mulai Belajar Gratis'}
-                </Link>
-                <Link
-                  href="/challenges"
-                  className="border border-[#3d3d38] px-7 py-3.5 font-mono text-xs uppercase tracking-wider text-[#f2f1eb] transition hover:border-[#f2f1eb]"
-                >
-                  Lihat {totalChallenges} Room CTF
-                </Link>
-              </div>
-            </div>
-
-            <Link
-              href="/challenges"
-              className="avande-chamfer hidden h-36 w-36 shrink-0 flex-col justify-between bg-[#d4ff2b] p-4 text-[#141414] transition hover:bg-[#e1ff66] lg:flex"
-            >
-              <div className="flex items-start justify-between">
-                <span className="h-1.5 w-1.5 bg-[#141414]" />
-                <span className="text-right font-mono text-[10px] font-bold uppercase leading-tight">
-                  {totalChallenges} ROOMS
-                  <br />
-                  TERSEDIA
-                </span>
-              </div>
-              <span className="text-right font-mono text-xs font-bold tracking-widest">
-                &gt;&gt;&gt;
-              </span>
-            </Link>
-          </div>
-
-          <div className="mt-16 grid grid-cols-1 gap-8 border-t border-[#2b2b28] pt-10 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                no: '01',
-                title: `${totalModules} Modul Materi`,
-                desc: 'Ringkasan konsep inti sebelum masuk ke latihan soal.',
-              },
-              {
-                no: '02',
-                title: `${totalChallenges} Room CTF`,
-                desc: 'Tantangan Web, Crypto, Forensics, Linux, dan General Skills.',
-              },
-              {
-                no: '03',
-                title: 'Validasi Flag Server',
-                desc: 'Flag dicek langsung di server lengkap dengan write-up pembahasan.',
-              },
-              {
-                no: '04',
-                title: `${totalUsers} Peserta Aktif`,
-                desc: 'Kumpulkan poin XP, buka achievement, dan naik di leaderboard.',
-              },
-            ].map((item) => (
-              <div key={item.no} className="space-y-2">
-                <p className="font-mono text-[11px] text-[#d4ff2b]">
-                  {item.no}
-                </p>
-                <h2 className="text-sm font-semibold text-[#f2f1eb]">
-                  {item.title}
-                </h2>
-                <p className="text-xs leading-relaxed text-[#9a9a90]">
-                  {item.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 2. CTF Rooms Right After Hero (2-Column: Categories Left + Dark Room Panel Right) */}
-      <section className="w-full bg-[#f2f1eb] py-16 sm:py-20">
-        <div className="mx-auto max-w-[1280px] space-y-8 px-6 sm:px-10">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-            <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#76766e]">
-                [ROOM CTF AKTIF]
-              </p>
-              <h2 className="mt-2 text-3xl font-medium tracking-[-0.025em] text-[#141414]">
-                Pilih Kategori dan Mulai Latihan
-              </h2>
-            </div>
-            <Link
-              href="/challenges"
-              className="font-mono text-xs font-semibold uppercase tracking-wider text-[#141414] underline underline-offset-4 hover:opacity-70"
-            >
-              Semua {totalChallenges} Room →
-            </Link>
-          </div>
-
-          <RoomShowcase categories={showcaseCategories} />
-        </div>
-      </section>
-
-      {/* 3. Full-Bleed Clean Leaderboard Strip (No Floating Box) */}
-      <section className="w-full border-t border-[#d8d7ce] bg-[#e8e7df]">
-        <div className="mx-auto max-w-[1280px] px-6 py-14 sm:px-10">
-          <div className="flex flex-col justify-between gap-4 pb-8 sm:flex-row sm:items-end">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#666660]">
-                [LIVE LEADERBOARD]
-              </p>
-              <h2 className="mt-2 text-2xl font-medium tracking-tight text-[#141414]">
-                Peringkat Teratas Saat Ini
-              </h2>
-            </div>
-            <Link
-              href="/leaderboard"
-              className="font-mono text-xs font-bold uppercase tracking-wider text-[#141414] underline underline-offset-4 hover:opacity-70"
-            >
-              Lihat Papan Peringkat →
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {leaderboardPreview.map((row, idx) => (
-              <div
-                key={row.id}
-                className="flex items-center justify-between border-t-2 border-[#141414] bg-[#f2f1eb] px-5 py-5"
-              >
-                <div className="flex items-center gap-3.5">
-                  <span
-                    className={`inline-flex h-7 w-7 items-center justify-center font-mono text-xs font-bold ${
-                      idx === 0
-                        ? 'bg-[#d4ff2b] text-[#141414]'
-                        : 'bg-[#161616] text-[#f2f1eb]'
-                    }`}
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              {user ? (
+                <>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex items-center gap-2 rounded-md bg-[#88cc14] px-5 py-2.5 text-sm font-bold text-navy-dark transition hover:bg-[#97dc1e]"
                   >
-                    0{idx + 1}
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-[#141414]">
-                      {row.name}
-                    </p>
-                    <p className="font-mono text-[11px] text-[#76766e]">
-                      {row.solved} room selesai
-                    </p>
-                  </div>
-                </div>
-                <span className="font-mono text-sm font-bold text-[#141414]">
-                  {row.xp} XP
+                    Buka Dashboard <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/challenges/tutorial"
+                    className="inline-flex items-center gap-2 rounded-md border border-slate-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy-light"
+                  >
+                    <Play className="h-4 w-4" /> Room Tutorial
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/register"
+                    className="inline-flex items-center gap-2 rounded-md bg-[#88cc14] px-5 py-2.5 text-sm font-bold text-navy-dark transition hover:bg-[#97dc1e]"
+                  >
+                    Daftar Gratis <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/challenges/tutorial"
+                    className="inline-flex items-center gap-2 rounded-md border border-slate-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy-light"
+                  >
+                    <Play className="h-4 w-4" /> Coba Tutorial
+                  </Link>
+                </>
+              )}
+            </div>
+
+            <div className="mt-7 flex flex-wrap gap-5 text-xs text-slate-300">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-[#88cc14]" /> {totalRooms}{' '}
+                Room Interaktif
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-[#88cc14]" />{' '}
+                {paths.length} Learning Path
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-[#88cc14]" /> {totalUsers}{' '}
+                Peserta Terdaftar
+              </span>
+            </div>
+          </div>
+
+          {/* Contoh Tampilan Room & Terminal */}
+          <div className="lg:col-span-5">
+            <div className="overflow-hidden rounded-lg border border-slate-700 bg-[#111827] shadow-xl">
+              <div className="flex items-center gap-2 border-b border-slate-700 bg-navy-dark px-4 py-2.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+                <span className="ml-2 font-mono text-xs text-slate-400">
+                  student@cyberlab-linux:~
                 </span>
               </div>
+              <div className="space-y-2 p-4 font-mono text-xs leading-relaxed text-slate-200 sm:text-[13px]">
+                <div>
+                  <span className="text-[#88cc14]">student@cyberlab:~$</span>{' '}
+                  whoami
+                </div>
+                <div className="text-slate-400">student</div>
+                <div>
+                  <span className="text-[#88cc14]">student@cyberlab:~$</span> ls
+                  -a
+                </div>
+                <div className="text-slate-400">
+                  . .. .secret_flag notes/ readme.txt
+                </div>
+                <div>
+                  <span className="text-[#88cc14]">student@cyberlab:~$</span>{' '}
+                  cat .secret_flag
+                </div>
+                <div className="text-[#a3e635]">
+                  CYBERLAB&#123;d0tf1l3s_4r3_h1dd3n&#125;
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Learning Paths */}
+      <section className="thm-container py-12">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-ink">Learning Paths</h2>
+            <p className="mt-0.5 text-sm text-muted">
+              Ikuti jalur belajar berurutan mulai dari dasar hingga praktik CTF.
+            </p>
+          </div>
+          <Link
+            href="/learn"
+            className="text-sm font-semibold text-navy hover:underline"
+          >
+            Lihat semua path →
+          </Link>
+        </div>
+
+        <div className="mt-5 grid gap-5 md:grid-cols-3">
+          {paths.map((path) => (
+            <Link
+              key={path.id}
+              href={`/learn#${path.slug}`}
+              className="thm-card thm-card-hover flex flex-col p-5"
+            >
+              <div className="flex items-center justify-between">
+                <span
+                  className="flex h-10 w-10 items-center justify-center rounded-lg text-white"
+                  style={{ backgroundColor: path.color }}
+                >
+                  <CategoryIcon icon={path.icon} className="h-5 w-5" />
+                </span>
+                <DifficultyBadge difficulty={path.difficulty} />
+              </div>
+              <h3 className="mt-4 text-base font-bold text-ink">{path.title}</h3>
+              <p className="mt-1.5 flex-1 text-xs leading-relaxed text-muted">
+                {path.description}
+              </p>
+              <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs font-semibold">
+                <span className="text-muted">{path._count.rooms} Room</span>
+                <span className="text-[#4f8a00]">Mulai jalur →</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Room Populer */}
+      <section className="border-t border-border bg-white py-12">
+        <div className="thm-container">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-ink">
+                Room untuk Pemula
+              </h2>
+              <p className="mt-0.5 text-sm text-muted">
+                Setiap room terdiri dari task singkat dan pertanyaan dengan
+                petunjuk.
+              </p>
+            </div>
+            <Link
+              href="/challenges"
+              className="text-sm font-semibold text-navy hover:underline"
+            >
+              Semua room →
+            </Link>
+          </div>
+
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {featuredRooms.map((room) => (
+              <RoomCard
+                key={room.id}
+                room={{
+                  slug: room.slug,
+                  title: room.title,
+                  summary: room.summary || room.description,
+                  difficulty: room.difficulty,
+                  minutes: room.minutes,
+                  category: {
+                    name: room.category.name,
+                    slug: room.category.slug,
+                    icon: room.category.icon,
+                  },
+                  solveCount: room._count.solves,
+                  progress: user ? (progressMap[room.id] ?? null) : null,
+                }}
+              />
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Leaderboard Ringkas */}
+      <section className="thm-container py-12">
+        <div className="grid items-start gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <h2 className="text-xl font-bold text-ink">
+              Papan Skor Peserta
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              Setiap pertanyaan benar menambah XP dan menaikkan rank dari
+              Neophyte hingga Legend.
+            </p>
+            <div className="mt-5 flex gap-2.5">
+              <Link href="/leaderboard" className="btn-navy text-xs">
+                <Trophy className="h-4 w-4" /> Buka Leaderboard
+              </Link>
+              {!user && (
+                <Link href="/register" className="btn-primary text-xs">
+                  Buat Akun
+                </Link>
+              )}
+            </div>
+          </div>
+
+          <div className="thm-card overflow-hidden lg:col-span-7">
+            {topFive.length === 0 ? (
+              <div className="p-8 text-center">
+                <p className="text-sm font-semibold text-ink">
+                  Belum ada peserta di papan skor
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  Jadilah yang pertama mengumpulkan XP dengan menyelesaikan room
+                  Tutorial.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {topFive.map((row, idx) => (
+                  <div
+                    key={row.id}
+                    className="flex items-center justify-between gap-4 px-5 py-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="w-6 font-mono text-xs font-bold text-muted">
+                        #{idx + 1}
+                      </span>
+                      <Avatar name={row.name} size={32} />
+                      <div>
+                        <p className="text-sm font-semibold text-ink">
+                          {row.name}
+                        </p>
+                        <p className="text-xs text-muted">
+                          [0x{row.rank.level.toString(16).toUpperCase()}]{' '}
+                          {row.rank.name} · {row.rooms} room
+                        </p>
+                      </div>
+                    </div>
+                    <span className="font-mono text-sm font-bold text-[#4f8a00]">
+                      {row.xp} XP
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>

@@ -1,9 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Download, ExternalLink, Lightbulb } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { DifficultyBadge } from '@/components/DifficultyBadge';
 import { FlagSubmitBox } from '@/components/FlagSubmitBox';
+import { RoomClient } from '@/components/RoomClient';
+import { RoomBadge } from '@/components/RoomBadge';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +23,12 @@ export default async function ChallengeDetailPage({
     include: {
       category: true,
       _count: { select: { solves: true } },
+      tasks: {
+        orderBy: { order: 'asc' },
+        include: {
+          questions: { orderBy: { order: 'asc' } },
+        },
+      },
     },
   });
 
@@ -27,19 +36,76 @@ export default async function ChallengeDetailPage({
     notFound();
   }
 
-  const existingSolve = user
-    ? await prisma.solvedChallenge.findUnique({
-        where: {
-          userId_challengeId: {
-            userId: user.id,
-            challengeId: challenge.id,
+  const [existingSolve, userQuestionSolves] = await Promise.all([
+    user
+      ? prisma.solvedChallenge.findUnique({
+          where: {
+            userId_challengeId: {
+              userId: user.id,
+              challengeId: challenge.id,
+            },
           },
-        },
-      })
-    : null;
+        })
+      : null,
+    user && challenge.tasks.length > 0
+      ? prisma.questionSolve.findMany({
+          where: {
+            userId: user.id,
+            question: { task: { challengeId: challenge.id } },
+          },
+          select: { questionId: true },
+        })
+      : [],
+  ]);
 
   const solved = Boolean(existingSolve);
 
+  if (challenge.tasks.length > 0) {
+    const solvedQSet = new Set(userQuestionSolves.map((q) => q.questionId));
+    return (
+      <RoomClient
+        isLoggedIn={Boolean(user)}
+        initiallyCompleted={solved}
+        room={{
+          slug: challenge.slug,
+          title: challenge.title,
+          summary: challenge.summary,
+          description: challenge.description,
+          difficulty: challenge.difficulty,
+          minutes: challenge.minutes,
+          points: challenge.points,
+          labUrl: challenge.labUrl,
+          attachmentUrl: challenge.attachmentUrl,
+          machine: challenge.machine,
+          writeup: challenge.writeup,
+          solveCount: challenge._count.solves,
+          category: {
+            name: challenge.category.name,
+            slug: challenge.category.slug,
+            icon: challenge.category.icon,
+          },
+          tasks: challenge.tasks.map((t) => ({
+            id: t.id,
+            order: t.order,
+            title: t.title,
+            content: t.content,
+            questions: t.questions.map((q) => ({
+              id: q.id,
+              order: q.order,
+              prompt: q.prompt,
+              hasAnswer: Boolean(q.answerHash),
+              answerFormat: q.answerFormat,
+              hint: q.hint,
+              points: q.points,
+              solved: solvedQSet.has(q.id),
+            })),
+          })),
+        }}
+      />
+    );
+  }
+
+  // Fallback untuk challenge flag tunggal (dibuat dari panel admin)
   let hints: string[] = [];
   try {
     const parsed = JSON.parse(challenge.hints);
@@ -49,137 +115,98 @@ export default async function ChallengeDetailPage({
   }
 
   return (
-    <div>
-      {/* Full-bleed Dark Charcoal Room Banner */}
-      <div className="w-full bg-[#161616] text-[#f2f1eb]">
-        <div className="mx-auto max-w-[1280px] px-6 py-10 sm:px-10">
-          <Link
-            href="/challenges"
-            className="font-mono text-xs text-[#888880] hover:text-[#f2f1eb]"
-          >
-            ← Back to CTF Rooms
+    <div className="pb-16">
+      <div className="bg-navy text-white">
+        <div className="thm-container py-7">
+          <Link href="/challenges" className="text-xs text-slate-400 hover:text-white">
+            ← Kembali ke daftar room
           </Link>
+          <div className="mt-4 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-4">
+              <RoomBadge categorySlug={challenge.category.slug} size={56} />
+              <div>
+                <h1 className="text-2xl font-bold text-white sm:text-3xl">
+                  {challenge.title}
+                </h1>
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                  <DifficultyBadge difficulty={challenge.difficulty} onDark />
+                  <span>{challenge.category.name}</span>
+                  <span className="font-mono font-semibold text-[#88cc14]">
+                    +{challenge.points} XP
+                  </span>
+                  {solved && (
+                    <span className="rounded bg-[#5ca100]/25 px-2 py-0.5 font-semibold text-[#a3e635]">
+                      Selesai
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
 
-          <div className="mt-6 flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#888880]">
-                [{challenge.category.name} · {challenge._count.solves} SOLVES]
-              </p>
-              <h1 className="mt-3 text-2xl font-medium tracking-tight sm:text-4xl">
-                {challenge.title}
-              </h1>
-            </div>
-            <div className="flex items-center gap-3 font-mono text-xs">
-              <span className="bg-[#d4ff2b] px-3 py-1 font-bold text-[#141414]">
-                +{challenge.points} XP
-              </span>
-              {solved && (
-                <span className="border border-[#d4ff2b] px-3 py-1 text-[#d4ff2b]">
-                  SOLVED
-                </span>
-              )}
-            </div>
+            {(challenge.labUrl || challenge.attachmentUrl) && (
+              <div className="flex flex-wrap gap-2">
+                {challenge.labUrl && (
+                  <a
+                    href={challenge.labUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 rounded-md bg-[#88cc14] px-4 py-2 text-sm font-bold text-navy-dark hover:bg-[#97dc1e]"
+                  >
+                    <ExternalLink className="h-4 w-4" /> Buka Target Lab
+                  </a>
+                )}
+                {challenge.attachmentUrl && (
+                  <a
+                    href={challenge.attachmentUrl}
+                    download
+                    className="inline-flex items-center gap-2 rounded-md border border-slate-500 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-light"
+                  >
+                    <Download className="h-4 w-4" /> Download File
+                  </a>
+                )}
+              </div>
+            )}
           </div>
-
-          {(challenge.attachmentUrl || challenge.labUrl) && (
-            <div className="mt-6 flex flex-wrap gap-3 border-t border-[#2b2b28] pt-6">
-              {challenge.labUrl && (
-                <a
-                  href={challenge.labUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="bg-[#f2f1eb] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-[#141414] transition hover:bg-[#d4ff2b]"
-                >
-                  Open Target Lab ↗
-                </a>
-              )}
-              {challenge.attachmentUrl && (
-                <a
-                  href={challenge.attachmentUrl}
-                  download
-                  className="border border-[#454540] px-5 py-2.5 font-mono text-xs uppercase tracking-wider text-[#f2f1eb] transition hover:border-[#f2f1eb]"
-                >
-                  Download Task File ↓
-                </a>
-              )}
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Split Content */}
-      <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-10 px-6 py-12 sm:px-10 lg:grid-cols-12">
-        <div className="space-y-8 lg:col-span-8">
-          <section>
-            <p className="font-mono text-[10px] uppercase tracking-widest text-[#76766e]">
-              [01 / BRIEFING]
-            </p>
-            <div className="mt-3 whitespace-pre-wrap border border-[#d8d7ce] bg-[#faf9f5] p-6 text-sm leading-relaxed text-[#222220]">
-              {challenge.description}
+      <div className="thm-container mt-6 max-w-[920px] space-y-4">
+        <section className="thm-card border-l-4 border-l-navy p-5">
+          <p className="text-xs font-bold uppercase tracking-wide text-thm-red">
+            Briefing
+          </p>
+          <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-body">
+            {challenge.description}
+          </div>
+        </section>
+
+        {hints.length > 0 && (
+          <section className="thm-card p-5">
+            <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-700">
+              <Lightbulb className="h-4 w-4 text-amber-500" /> Petunjuk (Hints)
+            </h2>
+            <div className="mt-3 space-y-2">
+              {hints.map((hint, idx) => (
+                <details
+                  key={idx}
+                  className="rounded-md border border-border bg-subtle px-4 py-2.5"
+                >
+                  <summary className="cursor-pointer text-sm font-semibold text-ink">
+                    Lihat Hint #{idx + 1}
+                  </summary>
+                  <p className="mt-2 text-sm text-body">{hint}</p>
+                </details>
+              ))}
             </div>
           </section>
+        )}
 
-          {hints.length > 0 && (
-            <section>
-              <p className="font-mono text-[10px] uppercase tracking-widest text-[#76766e]">
-                [02 / HINTS]
-              </p>
-              <div className="mt-3 divide-y divide-[#d8d7ce] border-y border-[#d8d7ce]">
-                {hints.map((hint, idx) => (
-                  <details key={idx} className="py-3.5">
-                    <summary className="cursor-pointer select-none font-mono text-xs font-semibold text-[#141414]">
-                      Reveal Hint 0{idx + 1}
-                    </summary>
-                    <p className="mt-2 text-xs leading-relaxed text-[#55554e]">
-                      {hint}
-                    </p>
-                  </details>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <FlagSubmitBox
-            slug={challenge.slug}
-            isLoggedIn={Boolean(user)}
-            initiallySolved={solved}
-            initialWriteup={challenge.writeup}
-          />
-        </div>
-
-        <aside className="lg:col-span-4">
-          <div className="border-t border-[#141414] bg-[#e5e4dc] p-6">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-[#666660]">
-              [ROOM SPEC]
-            </p>
-            <dl className="mt-4 divide-y divide-[#d0cfc5] text-xs">
-              <div className="flex justify-between py-2.5">
-                <dt className="text-[#666660]">Category</dt>
-                <dd className="font-medium text-[#141414]">
-                  {challenge.category.name}
-                </dd>
-              </div>
-              <div className="flex justify-between py-2.5">
-                <dt className="text-[#666660]">Difficulty</dt>
-                <dd>
-                  <DifficultyBadge difficulty={challenge.difficulty} />
-                </dd>
-              </div>
-              <div className="flex justify-between py-2.5">
-                <dt className="text-[#666660]">Points</dt>
-                <dd className="font-mono font-semibold text-[#141414]">
-                  {challenge.points} XP
-                </dd>
-              </div>
-              <div className="flex justify-between py-2.5">
-                <dt className="text-[#666660]">Status</dt>
-                <dd className="font-mono font-semibold text-[#141414]">
-                  {solved ? 'COMPLETED' : 'OPEN'}
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </aside>
+        <FlagSubmitBox
+          slug={challenge.slug}
+          isLoggedIn={Boolean(user)}
+          initiallySolved={solved}
+          initialWriteup={challenge.writeup}
+        />
       </div>
     </div>
   );

@@ -1,34 +1,217 @@
 @import "tailwindcss";
 
+/* ==========================================================
+   CyberLab — Sistem desain terinspirasi langsung dari TryHackMe
+   Canvas terang (#F3F5F8), kartu putih bersih, navbar & header navy (#212C42),
+   aksen hijau THM (#88CC14 / #3B8700) & merah THM (#C11111).
+   ========================================================== */
+@theme {
+  --color-navy: #212c42;
+  --color-navy-dark: #161e2d;
+  --color-navy-light: #2d3b55;
+  --color-canvas: #f3f5f8;
+  --color-surface: #ffffff;
+  --color-subtle: #f8fafc;
+  --color-border: #e2e6ee;
+  --color-border-strong: #cbd5e1;
+
+  --color-thm-green: #88cc14;
+  --color-thm-green-dark: #4f8a00;
+  --color-thm-red: #c11111;
+
+  --color-ink: #1b2432;
+  --color-body: #334155;
+  --color-muted: #64748b;
+  --color-faint: #94a3b8;
+
+  --font-sans: "Ubuntu", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Ubuntu Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
+}
+
 @layer base {
   html {
-    background-color: #f2f1eb;
-    color: #141414;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
     scroll-behavior: smooth;
   }
 
   body {
-    background-color: #f2f1eb;
-    color: #141414;
-    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Inter",
-      "Segoe UI", Roboto, sans-serif;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
     font-size: 14px;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   code,
-  pre {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-      "Liberation Mono", "Courier New", monospace;
+  pre,
+  kbd {
+    font-family: var(--font-mono);
+  }
+
+  ::selection {
+    background: #88cc1440;
+    color: var(--color-ink);
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
   }
 }
 
-.avande-chamfer {
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 26% 100%, 0 74%);
+@layer components {
+  .thm-container {
+    @apply mx-auto w-full max-w-[1220px] px-4 sm:px-6;
+  }
+
+  .thm-card {
+    @apply rounded-lg border border-border bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.05)];
+  }
+
+  .thm-card-hover {
+    @apply transition duration-150 hover:border-border-strong hover:shadow-[0_6px_20px_rgba(15,23,42,0.08)];
+  }
+
+  .btn,
+  .btn-primary,
+  .btn-navy,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* Hijau khas TryHackMe (tombol Submit / Start / Continue) */
+  .btn-primary {
+    @apply bg-[#5ca100] text-white hover:bg-[#4e8a00] active:bg-[#437600];
+  }
+
+  /* Navy solid untuk aksi sekunder penting */
+  .btn-navy {
+    @apply bg-navy text-white hover:bg-navy-light;
+  }
+
+  .btn-secondary {
+    @apply border border-border-strong bg-white text-ink hover:bg-subtle;
+  }
+
+  .btn-ghost {
+    @apply text-muted hover:bg-slate-200/70 hover:text-ink;
+  }
+
+  .btn-danger {
+    @apply bg-thm-red text-white hover:bg-[#a60e0e];
+  }
+
+  .input {
+    @apply w-full rounded-md border border-border-strong bg-white px-3 py-2 text-sm text-ink placeholder-faint outline-none transition focus:border-navy focus:ring-2 focus:ring-navy/15;
+  }
+
+  .label {
+    @apply mb-1.5 block text-xs font-semibold text-body;
+  }
+
+  .progress-track {
+    @apply h-2 w-full overflow-hidden rounded-full bg-slate-200;
+  }
+
+  .progress-track > span {
+    @apply block h-full rounded-full bg-[#6cb300] transition-all duration-300;
+  }
 }
 
-.avande-dots {
-  background-image: radial-gradient(rgba(20, 20, 20, 0.22) 1px, transparent 1px);
-  background-size: 6px 6px;
+/* Konten markdown di dalam kartu putih Task TryHackMe */
+.prose-room {
+  color: #334155;
+  line-height: 1.72;
+  font-size: 14.5px;
+}
+.prose-room h2 {
+  color: #1b2432;
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0.25rem 0 0.65rem;
+}
+.prose-room h3 {
+  color: #1b2432;
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 1.1rem 0 0.45rem;
+}
+.prose-room p {
+  margin: 0.55rem 0;
+}
+.prose-room ul,
+.prose-room ol {
+  margin: 0.55rem 0;
+  padding-left: 1.35rem;
+}
+.prose-room ul {
+  list-style: disc;
+}
+.prose-room ol {
+  list-style: decimal;
+}
+.prose-room li {
+  margin: 0.2rem 0;
+}
+.prose-room strong {
+  color: #0f172a;
+  font-weight: 600;
+}
+.prose-room a {
+  color: #1d4ed8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prose-room code {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.88em;
+  color: #b91c1c;
+}
+.prose-room pre {
+  background: #161e2d;
+  border: 1px solid #26324a;
+  border-radius: 6px;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+.prose-room pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #e2e8f0;
+}
+.prose-room blockquote {
+  border-left: 3px solid #6cb300;
+  background: #f4faeb;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0 6px 6px 0;
+  margin: 0.75rem 0;
+  color: #2c4a00;
+}
+.prose-room table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 13.5px;
+}
+.prose-room th,
+.prose-room td {
+  border: 1px solid #e2e6ee;
+  padding: 0.45rem 0.75rem;
+  text-align: left;
+}
+.prose-room th {
+  background: #f8fafc;
+  color: #1b2432;
+  font-weight: 600;
 }

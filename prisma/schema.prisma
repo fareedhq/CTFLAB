@@ -17,9 +17,10 @@ model User {
   role         String            @default("USER") // "USER" | "ADMIN"
   createdAt    DateTime          @default(now())
 
-  submissions  Submission[]
-  solves       SolvedChallenge[]
-  achievements UserAchievement[]
+  submissions     Submission[]
+  solves          SolvedChallenge[]
+  achievements    UserAchievement[]
+  questionSolves  QuestionSolve[]
 }
 
 model Category {
@@ -48,12 +49,88 @@ model Challenge {
   attachmentUrl String?
   labUrl        String?
   writeup       String?
+  // --- Field gaya TryHackMe ---
+  summary       String            @default("") // tagline singkat di kartu room
+  minutes       Int               @default(30) // estimasi waktu pengerjaan
+  machine       String? // id mesin virtual terminal di browser (mis. "linux-basic")
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
   category      Category          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   submissions   Submission[]
   solves        SolvedChallenge[]
+  tasks         RoomTask[]
+  paths         PathRoom[]
+}
+
+// Satu room terdiri dari beberapa task (seperti TryHackMe: Task 1, Task 2, ...)
+model RoomTask {
+  id          String     @id @default(cuid())
+  challengeId String
+  order       Int        @default(0)
+  title       String
+  content     String // markdown sederhana
+
+  challenge   Challenge  @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  questions   Question[]
+
+  @@index([challengeId])
+}
+
+// Setiap task punya pertanyaan yang harus dijawab
+model Question {
+  id           String          @id @default(cuid())
+  taskId       String
+  order        Int             @default(0)
+  prompt       String
+  answerHash   String? // null = "No answer needed" (cukup klik Selesai)
+  answerFormat String? // contoh: "****" atau "CYBERLAB{...}"
+  hint         String?
+  points       Int             @default(10)
+
+  task         RoomTask        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  solves       QuestionSolve[]
+
+  @@index([taskId])
+}
+
+model QuestionSolve {
+  id           String   @id @default(cuid())
+  userId       String
+  questionId   String
+  earnedPoints Int
+  solvedAt     DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+}
+
+// Learning Path: kumpulan room berurutan (mis. "Pre Security")
+model LearningPath {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  title       String
+  description String
+  difficulty  String     @default("EASY")
+  icon        String     @default("shield")
+  color       String     @default("#88cc14")
+  order       Int        @default(0)
+
+  rooms       PathRoom[]
+}
+
+model PathRoom {
+  id          String       @id @default(cuid())
+  pathId      String
+  challengeId String
+  order       Int          @default(0)
+
+  path        LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  challenge   Challenge    @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([pathId, challengeId])
 }
 
 model Submission {

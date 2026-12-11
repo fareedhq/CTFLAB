@@ -1,4 +1,5 @@
 import { prisma } from './prisma';
+import { getUserStats } from './stats';
 
 export async function evaluateAchievements(userId: string): Promise<string[]> {
   const [solves, existingUserAchievements, allAchievements] = await Promise.all(
@@ -23,7 +24,8 @@ export async function evaluateAchievements(userId: string): Promise<string[]> {
     existingUserAchievements.map((ua) => ua.achievementId)
   );
   const totalSolves = solves.length;
-  const totalPoints = solves.reduce((sum, s) => sum + s.earnedPoints, 0);
+  const stats = await getUserStats(userId);
+  const totalPoints = stats.xp;
   const solvedCategories = new Set(
     solves.map((s) => s.challenge.category.slug)
   );
@@ -49,6 +51,15 @@ export async function evaluateAchievements(userId: string): Promise<string[]> {
         break;
       case 'XP_500':
         qualified = totalPoints >= 500;
+        break;
+      case 'FIRST_ANSWER':
+        qualified = stats.questionsAnswered >= 1;
+        break;
+      case 'STREAK_3':
+        qualified = stats.streak >= 3;
+        break;
+      case 'LINUX_ROOKIE':
+        qualified = solves.some((s) => s.challenge.category.slug === 'linux');
         break;
       case 'WEB_BREAKER':
         qualified = solves.some(

@@ -1,209 +1,565 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import {
+  Award,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Flame,
+  Play,
+  Trophy,
+} from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { DifficultyBadge } from '@/components/DifficultyBadge';
+import {
+  activityByDay,
+  getLeaderboard,
+  getRoomProgress,
+  getUserStats,
+} from '@/lib/stats';
+import { Avatar } from '@/components/Avatar';
+import { RoomCard } from '@/components/RoomCard';
+import { RoomBadge } from '@/components/RoomBadge';
+import { CategoryIcon } from '@/components/CategoryIcon';
 
 export const dynamic = 'force-dynamic';
+
+const DAY_LABELS = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const [categories, activeChallenges, solves, recentSubmissions, badgesCount] =
+  const [stats, progressMap, rooms, paths, leaderboard, unlockedBadges] =
     await Promise.all([
-      prisma.category.findMany({
+      getUserStats(user.id),
+      getRoomProgress(user.id),
+      prisma.challenge.findMany({
+        where: { isActive: true },
+        orderBy: [{ difficulty: 'asc' }, { createdAt: 'asc' }],
+        include: {
+          category: true,
+          _count: { select: { solves: true } },
+        },
+      }),
+      prisma.learningPath.findMany({
         orderBy: { order: 'asc' },
         include: {
-          challenges: {
-            where: { isActive: true },
-            select: { id: true },
+          rooms: {
+            orderBy: { order: 'asc' },
+            include: {
+              challenge: {
+                include: { category: true },
+              },
+            },
           },
         },
       }),
-      prisma.challenge.findMany({
-        where: { isActive: true },
-        orderBy: [{ difficulty: 'asc' }, { points: 'asc' }],
-        include: { category: true },
-      }),
-      prisma.solvedChallenge.findMany({
+      getLeaderboard(),
+      prisma.userAchievement.findMany({
         where: { userId: user.id },
-        select: { challengeId: true, earnedPoints: true },
+        include: { achievement: true },
+        orderBy: { unlockedAt: 'desc' },
+        take: 4,
       }),
-      prisma.submission.findMany({
-        where: { userId: user.id },
-        include: { challenge: true },
-        orderBy: { submittedAt: 'desc' },
-        take: 6,
-      }),
-      prisma.userAchievement.count({ where: { userId: user.id } }),
     ]);
 
-  const solvedSet = new Set(solves.map((s) => s.challengeId));
-  const totalXP = solves.reduce((sum, s) => sum + s.earnedPoints, 0);
-  const level = Math.floor(totalXP / 250) + 1;
-  const totalRooms = activeChallenges.length;
-  const pct = totalRooms > 0 ? Math.round((solves.length / totalRooms) * 100) : 0;
+  const myRankPos = leaderboard.findIndex((u) => u.id === user.id) + 1;
+  const last7Days = activityByDay(stats.activityDates, 7);
 
-  const nextChallenges = activeChallenges
-    .filter((c) => !solvedSet.has(c.id))
-    .slice(0, 4);
+  // Tentukan path aktif (path pertama yang belum 100% selesai)
+  const activePath =
+    paths.find((p) =>
+      p.rooms.some((r) => !progressMap[r.challengeId]?.completed)
+    ) ?? paths[0];
+
+  // Room yang sedang dikerjakan atau room berikutnya di activePath
+  const inProgress = rooms.filter((r) => {
+    const p = progressMap[r.id];
+    return p && !p.completed && p.pct > 0;
+  });
+
+  const activePathNextRoom = activePath?.rooms.find(
+    (r) => !progressMap[r.challengeId]?.completed
+  )?.challenge;
+
+  const continueRoom = inProgress[0] ?? activePathNextRoom ?? rooms[0];
+  const continueProg = continueRoom ? progressMap[continueRoom.id] : null;
+
+  const recommended = rooms
+    .filter(
+      (r) =>
+        !progressMap[r.id]?.completed &&
+        r.id !== continueRoom?.id
+    )
+    .slice(0, 6);
+
+  const activePathDone = activePath
+    ? activePath.rooms.filter((r) => progressMap[r.challengeId]?.completed)
+        .length
+    : 0;
+  const activePathTotal = activePath?.rooms.length ?? 0;
+  const activePathPct =
+    activePathTotal > 0
+      ? Math.round((activePathDone / activePathTotal) * 100)
+      : 0;
 
   return (
-    <div>
-      {/* Full-bleed Dark Charcoal Profile Header */}
-      <section className="w-full bg-[#161616] text-[#f2f1eb]">
-        <div className="mx-auto flex max-w-[1280px] flex-col justify-between gap-6 px-6 py-12 sm:flex-row sm:items-start sm:px-10">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#888880]">
-              [DASHBOARD · LEVEL {level}]
-            </p>
-            <h1 className="mt-3 text-3xl font-normal uppercase tracking-[-0.02em] sm:text-4xl">
-              {user.name}
-            </h1>
-            <p className="mt-2 font-mono text-xs text-[#a8a8a0]">
-              {totalXP} XP · {solves.length}/{totalRooms} ROOMS ({pct}%) ·{' '}
-              {badgesCount} BADGES
-            </p>
-          </div>
-
-          <Link
-            href="/challenges"
-            className="avande-chamfer flex h-24 w-28 shrink-0 flex-col justify-between bg-[#d4ff2b] p-3.5 text-[#141414] transition hover:bg-[#e1ff66]"
-          >
-            <span className="text-right font-mono text-[10px] font-bold uppercase leading-tight">
-              CONTINUE
-              <br />
-              ROOMS
-            </span>
-            <span className="text-right font-mono text-xs font-bold">
-              &gt;&gt;&gt;
-            </span>
-          </Link>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-[1280px] space-y-12 px-6 py-12 sm:px-10">
-
-      {/* Progress by Category */}
-      <section className="grid grid-cols-1 gap-8 border-b border-[#d8d7ce] pb-12 lg:grid-cols-12">
-        <div className="lg:col-span-4">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-[#76766e]">
-            [01 / PROGRESS]
+    <div className="thm-container py-7">
+      {/* Header halaman sederhana khas TryHackMe */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-ink sm:text-2xl">
+            Halo, {user.name.split(' ')[0]}
+          </h1>
+          <p className="text-xs text-muted">
+            Lanjutkan latihan harianmu untuk menjaga streak dan menaikkan rank.
           </p>
-          <h2 className="mt-2 text-xl font-medium text-[#141414]">
-            Progres per Kategori
-          </h2>
         </div>
+        <Link href="/challenges" className="btn-secondary text-xs">
+          Jelajahi Semua Room
+        </Link>
+      </div>
 
-        <div className="space-y-5 lg:col-span-8">
-          {categories.map((cat) => {
-            const total = cat.challenges.length;
-            const done = cat.challenges.filter((c) => solvedSet.has(c.id)).length;
-            const catPct = total > 0 ? Math.round((done / total) * 100) : 0;
-            return (
-              <Link
-                key={cat.id}
-                href={`/challenges?category=${cat.slug}`}
-                className="group block"
-              >
-                <div className="flex items-baseline justify-between text-xs">
-                  <span className="font-semibold text-[#141414] group-hover:underline">
-                    {cat.name}
-                  </span>
-                  <span className="font-mono text-[#666660]">
-                    {done}/{total} · {catPct}%
-                  </span>
-                </div>
-                <div className="mt-2 h-1.5 w-full bg-[#deddd4]">
-                  <div
-                    className="h-full bg-[#141414] transition-all"
-                    style={{ width: `${catPct}%` }}
-                  />
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Next Challenges & Activity */}
-      <section className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-7">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-[#76766e]">
-            [02 / RECOMMENDED ROOMS]
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {nextChallenges.length === 0 ? (
-              <p className="text-sm text-[#55554e]">
-                Semua room aktif telah diselesaikan.
-              </p>
-            ) : (
-              nextChallenges.map((ch) => (
-                <Link
-                  key={ch.id}
-                  href={`/challenges/${ch.slug}`}
-                  className="group flex flex-col justify-between border-t border-[#141414] bg-[#faf9f5] p-5 transition hover:bg-white"
-                >
-                  <div>
-                    <div className="flex items-center justify-between text-[11px] text-[#76766e]">
-                      <span>{ch.category.name}</span>
-                      <DifficultyBadge difficulty={ch.difficulty} />
+      {/* Layout 2 kolom asimetris khas tryhackme.com/dashboard */}
+      <div className="grid items-start gap-6 lg:grid-cols-12">
+        {/* KOLOM KIRI (UTAMA) */}
+        <div className="space-y-6 lg:col-span-8">
+          {/* 1. Kartu Continue Learning (Navy Banner + Roadmap Path) */}
+          {continueRoom && (
+            <section className="thm-card overflow-hidden">
+              <div className="bg-navy p-5 text-white sm:p-6">
+                <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+                  <div className="flex items-start gap-4">
+                    <RoomBadge
+                      categorySlug={continueRoom.category.slug}
+                      size={52}
+                    />
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#88cc14]">
+                        {inProgress.length > 0
+                          ? 'Lanjutkan Belajar'
+                          : 'Rekomendasi Berikutnya'}
+                      </p>
+                      <h2 className="mt-0.5 text-lg font-bold text-white sm:text-xl">
+                        {continueRoom.title}
+                      </h2>
+                      <p className="mt-1 max-w-lg text-xs leading-relaxed text-slate-300">
+                        {continueRoom.summary || continueRoom.description}
+                      </p>
                     </div>
-                    <h3 className="mt-2.5 text-base font-medium text-[#141414] group-hover:underline">
-                      {ch.title}
-                    </h3>
                   </div>
-                  <p className="mt-4 font-mono text-xs font-semibold text-[#141414]">
-                    +{ch.points} XP →
-                  </p>
-                </Link>
-              ))
+
+                  <Link
+                    href={`/challenges/${continueRoom.slug}`}
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-[#88cc14] px-5 py-2.5 text-sm font-bold text-navy-dark transition hover:bg-[#97dc1e]"
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                    {continueProg && continueProg.pct > 0
+                      ? 'Lanjutkan'
+                      : 'Mulai Room'}
+                  </Link>
+                </div>
+
+                {/* Progress bar room aktif */}
+                {continueProg && (
+                  <div className="mt-5">
+                    <div className="flex items-center justify-between text-xs text-slate-300">
+                      <span>
+                        {continueProg.done} dari {continueProg.total} pertanyaan
+                        selesai
+                      </span>
+                      <span className="font-mono font-bold text-[#88cc14]">
+                        {continueProg.pct}%
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-navy-dark">
+                      <span
+                        className="block h-full rounded-full bg-[#88cc14] transition-all"
+                        style={{ width: `${continueProg.pct}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Strip jalur aktif di bawah banner */}
+              {activePath && (
+                <div className="bg-white px-5 py-4 sm:px-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs">
+                      <span className="text-muted">Jalur aktif: </span>
+                      <Link
+                        href={`/learn#${activePath.slug}`}
+                        className="font-bold text-ink hover:underline"
+                      >
+                        {activePath.title}
+                      </Link>
+                      <span className="ml-2 font-mono text-[11px] font-semibold text-[#4f8a00]">
+                        {activePathDone}/{activePathTotal} room ({activePathPct}
+                        %)
+                      </span>
+                    </div>
+                    <Link
+                      href={`/learn#${activePath.slug}`}
+                      className="text-xs font-semibold text-navy hover:underline"
+                    >
+                      Lihat jalur →
+                    </Link>
+                  </div>
+
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {activePath.rooms.slice(0, 6).map((pr) => {
+                      const p = progressMap[pr.challengeId];
+                      const done = Boolean(p?.completed);
+                      const isCurrent = pr.challengeId === continueRoom.id;
+                      return (
+                        <Link
+                          key={pr.id}
+                          href={`/challenges/${pr.challenge.slug}`}
+                          className={`flex items-center gap-2.5 rounded-md border px-3 py-2 text-xs transition ${
+                            isCurrent
+                              ? 'border-navy/40 bg-subtle font-semibold text-ink'
+                              : 'border-border bg-white text-body hover:border-border-strong'
+                          }`}
+                        >
+                          {done ? (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#5ca100]" />
+                          ) : (
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                isCurrent ? 'bg-navy' : 'bg-slate-300'
+                              }`}
+                            />
+                          )}
+                          <span className="truncate">{pr.challenge.title}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* 2. Daftar Learning Paths */}
+          <section className="thm-card overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
+              <h2 className="text-sm font-bold text-ink">Learning Paths</h2>
+              <Link
+                href="/learn"
+                className="text-xs font-semibold text-navy hover:underline"
+              >
+                Semua path
+              </Link>
+            </div>
+            <div className="divide-y divide-border">
+              {paths.map((path) => {
+                const total = path.rooms.length;
+                const done = path.rooms.filter(
+                  (r) => progressMap[r.challengeId]?.completed
+                ).length;
+                const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+                return (
+                  <Link
+                    key={path.id}
+                    href={`/learn#${path.slug}`}
+                    className="flex flex-col gap-3 px-5 py-4 transition hover:bg-subtle sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white"
+                        style={{ backgroundColor: path.color }}
+                      >
+                        <CategoryIcon icon={path.icon} className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-bold text-ink">
+                          {path.title}
+                        </h3>
+                        <p className="line-clamp-1 text-xs text-muted">
+                          {path.description}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-3 sm:w-44">
+                      <div className="flex-1">
+                        <div className="flex justify-between text-[11px] text-muted">
+                          <span>
+                            {done}/{total} room
+                          </span>
+                          <span className="font-mono font-semibold text-ink">
+                            {pct}%
+                          </span>
+                        </div>
+                        <div className="progress-track mt-1 h-1.5">
+                          <span style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-faint" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 3. Room untuk Dikerjakan */}
+          <section>
+            <div className="mb-3.5 flex items-center justify-between">
+              <h2 className="text-base font-bold text-ink">
+                Room yang Bisa Kamu Coba
+              </h2>
+              <Link
+                href="/challenges"
+                className="text-xs font-semibold text-navy hover:underline"
+              >
+                Lihat semua ({rooms.length})
+              </Link>
+            </div>
+
+            {recommended.length === 0 ? (
+              <div className="thm-card p-6 text-center text-sm text-muted">
+                Semua room aktif sudah kamu selesaikan.
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {recommended.map((room) => (
+                  <RoomCard
+                    key={room.id}
+                    room={{
+                      slug: room.slug,
+                      title: room.title,
+                      summary: room.summary || room.description,
+                      difficulty: room.difficulty,
+                      minutes: room.minutes,
+                      category: {
+                        name: room.category.name,
+                        slug: room.category.slug,
+                        icon: room.category.icon,
+                      },
+                      solveCount: room._count.solves,
+                      progress: progressMap[room.id] ?? null,
+                    }}
+                  />
+                ))}
+              </div>
             )}
-          </div>
+          </section>
         </div>
 
-        <div className="space-y-4 lg:col-span-5">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-[#76766e]">
-            [03 / RECENT SUBMISSIONS]
-          </p>
-          <div className="divide-y divide-[#d8d7ce] border-y border-[#d8d7ce]">
-            {recentSubmissions.length === 0 ? (
-              <p className="py-6 text-xs text-[#76766e]">
-                Belum ada submission.
-              </p>
-            ) : (
-              recentSubmissions.map((sub) => (
-                <div
-                  key={sub.id}
-                  className="flex items-center justify-between gap-3 py-3 text-xs"
+        {/* KOLOM KANAN (SIDEBAR KONTEKSTUAL ALA TRYHACKME) */}
+        <aside className="space-y-5 lg:col-span-4">
+          {/* Widget Profil + Daily Streak 7 Hari */}
+          <section className="thm-card p-5">
+            <div className="flex items-center gap-3">
+              <Avatar name={user.name} size={46} />
+              <div className="min-w-0 flex-1">
+                <Link
+                  href="/profile"
+                  className="block truncate text-sm font-bold text-ink hover:underline"
                 >
+                  {user.name}
+                </Link>
+                <p className="font-mono text-xs text-muted">
+                  <span className="font-bold text-[#4f8a00]">
+                    [0x{stats.rank.level.toString(16).toUpperCase()}]
+                  </span>{' '}
+                  {stats.rank.name}
+                </p>
+              </div>
+              <Link
+                href="/leaderboard"
+                className="rounded-md bg-subtle px-2.5 py-1 text-right font-mono text-xs font-bold text-navy hover:bg-slate-200/70"
+              >
+                {myRankPos > 0 ? `#${myRankPos}` : '—'}
+              </Link>
+            </div>
+
+            {/* Progress Rank */}
+            <div className="mt-4">
+              <div className="flex justify-between text-[11px] text-muted">
+                <span>Progres Rank</span>
+                <span className="font-mono font-semibold text-ink">
+                  {stats.rank.next
+                    ? `${stats.xp}/${stats.rank.nextXP} XP`
+                    : `${stats.xp} XP`}
+                </span>
+              </div>
+              <div className="progress-track mt-1.5 h-2">
+                <span style={{ width: `${stats.rank.progress}%` }} />
+              </div>
+              {stats.rank.next && (
+                <p className="mt-1 text-[11px] text-muted">
+                  Menuju rank <strong>{stats.rank.next}</strong>
+                </p>
+              )}
+            </div>
+
+            {/* Daily Streak 7-Hari ala TryHackMe */}
+            <div className="mt-5 border-t border-border pt-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Flame
+                    className={`h-5 w-5 ${
+                      stats.streak > 0 ? 'text-amber-500' : 'text-slate-300'
+                    }`}
+                  />
                   <div>
-                    <Link
-                      href={`/challenges/${sub.challenge.slug}`}
-                      className="font-medium text-[#141414] hover:underline"
-                    >
-                      {sub.challenge.title}
-                    </Link>
-                    <p className="font-mono text-[10px] text-[#76766e]">
-                      {new Date(sub.submittedAt).toLocaleString('id-ID')}
+                    <p className="text-sm font-bold text-ink">
+                      {stats.streak} Hari Streak
+                    </p>
+                    <p className="text-[11px] text-muted">
+                      Jawab 1 soal tiap hari agar streak lanjut
                     </p>
                   </div>
-                  <span
-                    className={`font-mono text-[10px] font-bold ${
-                      sub.status === 'CORRECT'
-                        ? 'bg-[#d4ff2b] px-2 py-0.5 text-[#141414]'
-                        : 'text-rose-600'
-                    }`}
-                  >
-                    {sub.status}
-                  </span>
                 </div>
-              ))
+              </div>
+
+              <div className="mt-3.5 grid grid-cols-7 gap-1.5 text-center">
+                {last7Days.map((day, idx) => {
+                  const dateObj = new Date(`${day.date}T00:00:00`);
+                  const dayLetter = DAY_LABELS[dateObj.getDay()];
+                  const active = day.count > 0;
+                  const isToday = idx === last7Days.length - 1;
+                  return (
+                    <div key={day.date} className="flex flex-col items-center">
+                      <span
+                        title={`${day.date}: ${day.count} aktivitas`}
+                        className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
+                          active
+                            ? 'bg-[#5ca100] text-white'
+                            : isToday
+                              ? 'border-2 border-dashed border-amber-400 bg-amber-50 text-amber-600'
+                              : 'bg-slate-100 text-faint'
+                        }`}
+                      >
+                        {active ? <Check className="h-3.5 w-3.5" /> : dayLetter}
+                      </span>
+                      <span className="mt-1 text-[10px] text-muted">
+                        {isToday ? 'Hr ini' : dayLetter}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3 Angka Ringkas */}
+            <div className="mt-5 grid grid-cols-3 divide-x divide-border border-t border-border pt-4 text-center">
+              <div>
+                <p className="font-mono text-base font-bold text-ink">
+                  {stats.roomsCompleted}
+                </p>
+                <p className="text-[11px] text-muted">Rooms</p>
+              </div>
+              <div>
+                <p className="font-mono text-base font-bold text-[#4f8a00]">
+                  {stats.xp}
+                </p>
+                <p className="text-[11px] text-muted">Total XP</p>
+              </div>
+              <div>
+                <p className="font-mono text-base font-bold text-ink">
+                  {unlockedBadges.length}
+                </p>
+                <p className="text-[11px] text-muted">Badges</p>
+              </div>
+            </div>
+          </section>
+
+          {/* Mini Leaderboard */}
+          <section className="thm-card overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <h2 className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                <Trophy className="h-4 w-4 text-amber-500" /> Papan Skor
+              </h2>
+              <Link
+                href="/leaderboard"
+                className="text-xs font-semibold text-navy hover:underline"
+              >
+                Lihat semua
+              </Link>
+            </div>
+            {leaderboard.length === 0 ? (
+              <div className="px-4 py-6 text-center text-xs text-muted">
+                Belum ada peserta yang memperoleh XP. Selesaikan soal pertama
+                untuk masuk papan skor.
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {leaderboard.slice(0, 5).map((row, idx) => {
+                  const isMe = row.id === user.id;
+                  return (
+                    <div
+                      key={row.id}
+                      className={`flex items-center justify-between gap-2.5 px-4 py-2.5 text-xs ${
+                        isMe ? 'bg-[#f4faeb]' : ''
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="w-5 font-mono font-bold text-muted">
+                          #{idx + 1}
+                        </span>
+                        <Avatar name={row.name} size={26} />
+                        <span className="truncate font-semibold text-ink">
+                          {row.name}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-mono font-bold text-[#4f8a00]">
+                        {row.xp} XP
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             )}
-          </div>
-        </div>
-      </section>
+          </section>
+
+          {/* Badges Terbaru */}
+          <section className="thm-card p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                <Award className="h-4 w-4 text-[#5ca100]" /> Badges Kamu
+              </h2>
+              <Link
+                href="/profile"
+                className="text-xs font-semibold text-navy hover:underline"
+              >
+                Semua
+              </Link>
+            </div>
+            {unlockedBadges.length === 0 ? (
+              <p className="mt-3 text-xs text-muted">
+                Selesaikan pertanyaan pertama di room{' '}
+                <Link
+                  href="/challenges/tutorial"
+                  className="font-semibold text-navy underline"
+                >
+                  Tutorial
+                </Link>{' '}
+                untuk membuka badge pertamamu.
+              </p>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {unlockedBadges.map((ub) => (
+                  <span
+                    key={ub.id}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-subtle px-2.5 py-1 text-xs font-semibold text-ink"
+                  >
+                    <CategoryIcon
+                      icon={ub.achievement.icon}
+                      className="h-3.5 w-3.5 text-[#5ca100]"
+                    />
+                    {ub.achievement.name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        </aside>
       </div>
     </div>
   );

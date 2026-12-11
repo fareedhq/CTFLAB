@@ -12,6 +12,28 @@ export function verifyFlag(input: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
+/**
+ * Normalisasi jawaban pertanyaan task (gaya TryHackMe):
+ * tidak peka huruf besar/kecil dan spasi berlebih diabaikan.
+ */
+export function normalizeAnswer(answer: string): string {
+  return answer.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function hashAnswer(answer: string): string {
+  return crypto
+    .createHash('sha256')
+    .update(normalizeAnswer(answer))
+    .digest('hex');
+}
+
+export function verifyAnswer(input: string, storedHash: string): boolean {
+  const a = Buffer.from(hashAnswer(input), 'hex');
+  const b = Buffer.from(storedHash, 'hex');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 // Simple in-memory rate limiter for flag submissions (per user + challenge)
 const submissionBuckets = new Map<string, number[]>();
 const WINDOW_MS = 60_000;
