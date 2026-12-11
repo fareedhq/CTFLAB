@@ -21,3 +21,7 @@ node_modules/
 .next/
 out/
 build/
+
+# Berkas Presentasi & Laporan Lokal
+*.mp4
+*.pdf
